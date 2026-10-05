@@ -32,6 +32,7 @@ import riscv_pkg::*;
 parameter PHY_ADDR_SIZE = `CONF_SARGANTANA_PHY_ADDR_SIZE;
 
 parameter VIRT_ADDR_SIZE = 41;
+parameter SV39_VA_SIZE = 39;    // Sv39 virtual addresses: bits 63:39 equal bit 38 (satp/vsatp support only Sv39)
 parameter PHY_VIRT_MAX_ADDR_SIZE = (PHY_ADDR_SIZE < VIRT_ADDR_SIZE) ? VIRT_ADDR_SIZE : PHY_ADDR_SIZE;
 
 parameter PHISIC_MEM_LIMIT = (64'h01 << PHY_ADDR_SIZE) - 64'h01; 

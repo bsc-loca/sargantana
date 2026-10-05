@@ -214,6 +214,18 @@ always_comb begin
         translated_instr.ex.tinst   = '0;
         translated_instr.ex.gva         = ld_st_v_mode_i;
         translated_instr.ex.valid       = 1'b1;
+    end else if (en_ld_st_translation_i && !is_hlvx_inst &&
+                 (masked_addr[SV39_VA_SIZE-1] ? !(&masked_addr[63:SV39_VA_SIZE]) : (|masked_addr[63:SV39_VA_SIZE]))) begin
+        // Sv39 (satp and vsatp only support Sv39): bits 63:39 must equal bit 38, or else a page
+        // fault. The page-fault check further below uses VIRT_ADDR_SIZE (41, the Sv39x4
+        // guest-physical size), so without this an address with bit 39 or 40 set (and 63:41
+        // clear) was translated through its low 39 bits as if it were canonical.
+        translated_instr.ex.cause       = (instr_to_translate.is_amo_store_or_cmo && ~is_load_reserved) ? ST_AMO_PAGE_FAULT : LD_PAGE_FAULT;
+        translated_instr.ex.origin      = instr_to_translate.data_rs1;
+        translated_instr.ex.origin2 = '0;
+        translated_instr.ex.tinst   = '0;
+        translated_instr.ex.gva         = ld_st_v_mode_i;
+        translated_instr.ex.valid       = 1'b1;
     end else if (dtlb_comm_i.resp.xcpt.store & instr_to_translate.is_amo_store_or_cmo & ~is_load_reserved & ((!instr_to_translate.is_cmo) | (instr_to_translate.instr.instr_type == CBO_ZERO)) ) begin // Page fault store, only CBO Zero 
         // A walk that failed on a page-table read outside mapped memory is an access fault.
         translated_instr.ex.cause       = dtlb_comm_i.resp.access_fault ? ST_AMO_ACCESS_FAULT : ST_AMO_PAGE_FAULT;
