@@ -3112,6 +3112,9 @@ module decoder
                                     xcpt_illegal_instruction_int = 1'b1;
                                 end
                             endcase
+                            if (decode_i.inst.common.rd != '0) begin
+                                xcpt_illegal_instruction_int = 1'b1;
+                            end
                         end
                         default: begin
                             xcpt_illegal_instruction_int = 1'b1;
