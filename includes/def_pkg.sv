@@ -120,8 +120,8 @@ package def_pkg;
                                                     | riscv_pkg::SSTATUS_SUM
                                                     | riscv_pkg::SSTATUS_MXR;
                                                     
-    localparam logic [63:0] HSTATUS_WRITE_MASK =  riscv_pkg::HSTATUS_VSBE
-                                                | riscv_pkg::HSTATUS_GVA
+    // Guest accesses are little-endian only: VSBE is read-only zero.
+    localparam logic [63:0] HSTATUS_WRITE_MASK =  riscv_pkg::HSTATUS_GVA
                                                 | riscv_pkg::HSTATUS_SPV
                                                 | riscv_pkg::HSTATUS_SPVP
                                                 | riscv_pkg::HSTATUS_HU
