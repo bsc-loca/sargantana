@@ -159,14 +159,6 @@ logic debug_csr_halt_ack;
 mmu_pkg::cache_tlb_comm_t core_dtlb_comm;
 mmu_pkg::tlb_cache_comm_t dtlb_core_comm;
 
-assign en_translation_o = en_translation;
-assign en_g_translation_o = en_g_translation;
-assign priv_lvl_o = csr_priv_lvl;
-assign v_mode_o = csr_v_mode;
-assign csr_satp_asid_o = csr_satp.asid;
-assign csr_vsatp_asid_o = csr_vsatp.asid;
-assign csr_hgatp_vmid_o = csr_hgatp.vmid;
-
 addr_t dcache_addr;
 
 //--PMU
@@ -207,6 +199,14 @@ assign csr_ptw_comm.vsatp = {{(riscv_pkg::XLEN-PHY_ADDR_SIZE){1'b0}}, csr_vsatp.
 assign csr_ptw_comm.hgatp = {{(riscv_pkg::XLEN-PHY_ADDR_SIZE){1'b0}}, csr_hgatp.ppn}; // PTW expects 64 bits
 assign csr_ptw_comm.menvcfg_pbmte = menvcfg_pbmte;
 assign csr_ptw_comm.henvcfg_pbmte = henvcfg_pbmte;
+
+assign en_translation_o = en_translation;
+assign en_g_translation_o = en_g_translation;
+assign priv_lvl_o = csr_priv_lvl;
+assign v_mode_o = csr_v_mode;
+assign csr_satp_asid_o = csr_satp.asid;
+assign csr_vsatp_asid_o = csr_vsatp.asid;
+assign csr_hgatp_vmid_o = csr_hgatp.vmid;
 
 `ifdef EXTERNAL_HPM_EVENT_NUM
 localparam HPM_EXT_NUM_EVENT = `EXTERNAL_HPM_EVENT_NUM;
