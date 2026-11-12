@@ -137,6 +137,9 @@ always_comb begin : collision_detector
             // The load waits until the AMO has left (and mem_unit holds it until the AMO completes).
             if (instruction_table[j].instr.mem_type == AMO) begin
                 collision = 1'b1;
+            end else if (instruction_table[j].instr.instr_type == CBO_ZERO) begin
+                // CBO.ZERO writes the entire 64-byte block, regardless of rs1's offset.
+                collision |= instruction_table[j].data_rs1[11:6] == load_addr_i[11:6];
             end else if ((load_size_i == 4'b1010) || (instruction_table[j].instr.mem_size == 4'b1010)) begin
                 collision |= instruction_table[j].data_rs1[11:6] == load_addr_i[11:6];
             end else if ((load_size_i == 4'b1001) || (instruction_table[j].instr.mem_size == 4'b1001)) begin
@@ -174,4 +177,3 @@ assign empty_o  = num == '0;
 assign full_o  = ((num >= (ST_BUF_NUM_ENTRIES - 1)) | flush_i | ~rstn_i);
 
 endmodule
-
