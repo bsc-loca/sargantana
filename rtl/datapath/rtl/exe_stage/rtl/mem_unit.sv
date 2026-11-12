@@ -380,7 +380,9 @@ always_comb begin
             end
             ////////////////////////////////////////////////// Read head of LSQ
             ReadHead: begin
-                if (empty_lsq || blocked_store) begin
+                // A memory-side commit fault is not yet in the graduation list.
+                // Do not issue/pop a younger request before the trap flush arrives.
+                if (empty_lsq || blocked_store || exception_mem_commit_o.valid) begin
                     req_cpu_dcache_valid_int    = 1'b0;     // No Request
                     read_next_lsq               = 1'b0;     // No Advance LSQ 
                     mem_commit_stall_s0         = 1'b0;     // No Stall of Commit
