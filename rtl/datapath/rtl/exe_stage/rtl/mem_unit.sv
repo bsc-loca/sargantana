@@ -1010,7 +1010,7 @@ always_comb begin
                 vload_packer_nelem_d[vload_packer_write_idx] = 'h0;
                 vload_packer_write = 1'b1;
             end
-        end else if (instruction_s1_d.instr.valid && !(instruction_s1_d.velem_incr >= vl_to_dcache)) begin
+        end else if (instruction_s1_d.instr.valid && instruction_s1_d.is_store && !(instruction_s1_d.velem_incr >= vl_to_dcache)) begin
             for (int i = (VECTOR_PACKER_NUM_ENTRIES-1); i>=0; --i) begin
                 if ((vstore_packer_id_q[i] == instruction_s1_d.gl_index) && !vstore_packer_write_hit && (vstore_packer_nelem_q[i] != '1)) begin
                     vstore_packer_write_hit = 1'b1;

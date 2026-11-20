@@ -492,12 +492,16 @@ module decoder
                                     end
                                     F5_CMO_PREFETCH_R: begin
                                         decode_instr_int.regfile_we = 1'b0;
+                                        decode_instr_int.mem_size = '0;
+                                        decode_instr_int.imm[4:0] = '0;
                                         decode_instr_int.mem_type = CMO_PREFETCH;
                                         decode_instr_int.unit = UNIT_MEM;
                                         decode_instr_int.instr_type = CMO_PREFETCH_R;
                                     end
                                     F5_CMO_PREFETCH_W: begin
                                         decode_instr_int.regfile_we = 1'b0;
+                                        decode_instr_int.mem_size = '0;
+                                        decode_instr_int.imm[4:0] = '0;
                                         decode_instr_int.mem_type = CMO_PREFETCH;
                                         decode_instr_int.unit = UNIT_MEM;
                                         decode_instr_int.instr_type = CMO_PREFETCH_W;
