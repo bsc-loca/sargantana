@@ -1224,10 +1224,18 @@ module decoder
                                         decode_instr_int.instr_type = VSMUL;
                                     end
                                     F6_VWREDSUMU: begin
-                                        decode_instr_int.instr_type = VWREDSUMU;
+                                        if (sew == SEW_64) begin
+                                            xcpt_illegal_instruction_int = 1'b1;
+                                        end else begin
+                                            decode_instr_int.instr_type = VWREDSUMU;
+                                        end
                                     end
                                     F6_VWREDSUM: begin
-                                        decode_instr_int.instr_type = VWREDSUM;
+                                        if (sew == SEW_64) begin
+                                            xcpt_illegal_instruction_int = 1'b1;
+                                        end else begin
+                                            decode_instr_int.instr_type = VWREDSUM;
+                                        end
                                     end
                                     F6_VANDN: begin
                                         decode_instr_int.instr_type = VANDN;
@@ -2718,10 +2726,18 @@ module decoder
                                         decode_instr_int.instr_type = VFREDOSUM;
                                     end
                                     F6_VFWREDUSUM: begin
-                                        decode_instr_int.instr_type = VFWREDUSUM;
+                                        if (sew == SEW_64) begin
+                                            xcpt_illegal_instruction_int = 1'b1;
+                                        end else begin
+                                            decode_instr_int.instr_type = VFWREDUSUM;
+                                        end
                                     end
                                     F6_VFWREDOSUM: begin
-                                        decode_instr_int.instr_type = VFWREDOSUM;
+                                        if (sew == SEW_64) begin
+                                            xcpt_illegal_instruction_int = 1'b1;
+                                        end else begin
+                                            decode_instr_int.instr_type = VFWREDOSUM;
+                                        end
                                     end
                                     F6_VRWFUNARY0: begin
                                         if (decode_i.inst.vtype.vs1 == VS1_F_S) begin
