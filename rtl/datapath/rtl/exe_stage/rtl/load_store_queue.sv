@@ -131,6 +131,7 @@ assign read_enable = read_next_i & (!empty_int || (empty_int && (instruction_i.i
 assign translate_incoming = (instruction_i.instr.valid & (num_to_translate == '0)) & ~full_o;
 
 rr_exe_mem_instr_t instr_to_translate;
+localparam int unsigned SV39_VA_BITS = 39;
 assign instr_to_translate = translate_incoming ? instruction_i : control_table[tlb_tail];
 
 // A translation can be done if there is a hit in the dTLB
@@ -219,6 +220,17 @@ always_comb begin
         translated_instr.ex.tinst   = '0;
         translated_instr.ex.gva         = ld_st_v_mode_i;
         translated_instr.ex.valid       = 1'b1;
+    // Non-canonical Sv39 address (satp or vsatp): bits 63:38 must all equal bit 38.
+    // Checked before the TLB results: the TLB only sees VA bits 38:12, so it can
+    // neither fault on such an address nor be trusted to (under VS-stage
+    // translation it would report a guest-page fault instead).
+    end else if (en_ld_st_translation_i && (masked_addr[SV39_VA_BITS-1] ? !(&masked_addr[63:SV39_VA_BITS]) : |masked_addr[63:SV39_VA_BITS])) begin
+        translated_instr.ex.cause  = (instr_to_translate.is_amo_store_or_cmo && ~is_load_reserved) ? ST_AMO_PAGE_FAULT : LD_PAGE_FAULT;
+        translated_instr.ex.origin = instr_to_translate.data_rs1;
+        translated_instr.ex.origin2 = '0;
+        translated_instr.ex.tinst   = '0;
+        translated_instr.ex.gva    = ld_st_v_mode_i;
+        translated_instr.ex.valid  = 1'b1;
     end else if (dtlb_comm_i.resp.xcpt.store & instr_to_translate.is_amo_store_or_cmo & ~is_load_reserved & ((!instr_to_translate.is_cmo) | (instr_to_translate.instr.instr_type == CBO_ZERO)) ) begin // Page fault store, only CBO Zero 
         // A walk that failed on a page-table read outside mapped memory is an access fault.
         translated_instr.ex.cause       = dtlb_comm_i.resp.access_fault ? ST_AMO_ACCESS_FAULT : ST_AMO_PAGE_FAULT;
@@ -259,23 +271,9 @@ always_comb begin
         translated_instr.ex.gva         = ld_st_v_mode_i;
         translated_instr.ex.valid       = 1'b1;
     `ifdef SIM_COMMIT_LOG
-    end else if (((en_ld_st_translation_i) && (masked_addr[VIRT_ADDR_SIZE-1] ? !(&masked_addr[63:VIRT_ADDR_SIZE]) : | masked_addr[63:VIRT_ADDR_SIZE]))) begin
-        translated_instr.ex.cause  = (instr_to_translate.is_amo_store_or_cmo && ~is_load_reserved) ? ST_AMO_PAGE_FAULT : LD_PAGE_FAULT;
-        translated_instr.ex.origin = instr_to_translate.data_rs1;
-        translated_instr.ex.origin2 = '0;
-        translated_instr.ex.tinst   = '0;
-        translated_instr.ex.gva    = ld_st_v_mode_i;
-        translated_instr.ex.valid  = 1'b1;
     end else if ((~(en_ld_st_translation_i|en_ld_st_g_translation_i) && (~is_inside_mapped_sections(DracCfg, masked_addr) || (masked_addr >= PHISIC_MEM_LIMIT))) ||
                   ((en_ld_st_translation_i) && translate_enable && (~is_inside_mapped_sections(DracCfg, translated_instr.data_rs1) || (translated_instr.data_rs1 >= PHISIC_MEM_LIMIT)))) begin // invalid address
     `else
-    end else if (((en_ld_st_translation_i) && (masked_addr[VIRT_ADDR_SIZE-1] ? !(&masked_addr[63:VIRT_ADDR_SIZE]) : | masked_addr[63:VIRT_ADDR_SIZE]))) begin
-        translated_instr.ex.cause  = (instr_to_translate.is_amo_store_or_cmo && ~is_load_reserved) ? ST_AMO_PAGE_FAULT : LD_PAGE_FAULT;
-        translated_instr.ex.origin = instr_to_translate.data_rs1;
-        translated_instr.ex.origin2 = '0;
-        translated_instr.ex.tinst   = '0;
-        translated_instr.ex.gva    = ld_st_v_mode_i;
-        translated_instr.ex.valid  = 1'b1;
     end else if ((~(en_ld_st_translation_i|en_ld_st_g_translation_i) && (~is_inside_mapped_sections(DracCfg, masked_addr) || (masked_addr >= PHISIC_MEM_LIMIT)))) begin
     `endif
         translated_instr.ex.cause  = (instr_to_translate.is_amo_store_or_cmo && ~is_load_reserved) ? ST_AMO_ACCESS_FAULT : LD_ACCESS_FAULT;
