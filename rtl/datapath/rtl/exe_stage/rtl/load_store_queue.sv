@@ -140,6 +140,7 @@ assign translate_enable = dtlb_comm_i.tlb_ready & !dtlb_comm_i.resp.miss & instr
 always_comb begin 
     logic is_load_reserved;
     logic is_hlvx_inst;
+    logic is_cbm_inst;
     logic [1:0] active_pmm_mode;
     logic [63:0] physical_mask;
     logic [63:0] virtual_mask;
@@ -147,6 +148,10 @@ always_comb begin
     is_load_reserved = (instr_to_translate.instr.instr_type == AMO_LRW) || (instr_to_translate.instr.instr_type == AMO_LRD);
     translated_instr = instr_to_translate;
     is_hlvx_inst     = (instr_to_translate.instr.instr_type == HLVX_HU) || (instr_to_translate.instr.instr_type ==HLVX_WU);
+    // cbo.clean/flush/inval are allowed when a load or a store would be, and never
+    // need D=1, so they fault only when the access is not even readable.
+    is_cbm_inst      = (instr_to_translate.instr.instr_type == CBO_CLEAN) || (instr_to_translate.instr.instr_type == CBO_FLUSH) ||
+                       (instr_to_translate.instr.instr_type == CBO_INVAL);
     
     active_pmm_mode = riscv_pkg::PMM_DISABLED;
     if (!is_hlvx_inst) begin
@@ -233,7 +238,8 @@ always_comb begin
         translated_instr.ex.gva         = ld_st_v_mode_i; // tval holds a guest virtual address when V=1
         translated_instr.ex.valid       = 1'b1;
                                                       // Translation is a G-stage: Address bits 63:41 must all be zeros, or else a guest-page-fault exception occurs:
-    end else if ((dtlb_comm_i.resp.guest_xcpt.store | ((en_ld_st_g_translation_i & ~en_ld_st_translation_i) & (|instr_to_translate.data_rs1[63:PHY_VIRT_MAX_ADDR_SIZE-1]))) 
+    end else if (((is_cbm_inst ? dtlb_comm_i.resp.guest_xcpt.load : dtlb_comm_i.resp.guest_xcpt.store) |
+                  ((en_ld_st_g_translation_i & ~en_ld_st_translation_i) & (|instr_to_translate.data_rs1[63:PHY_VIRT_MAX_ADDR_SIZE-1]))) 
                 & instr_to_translate.is_amo_store_or_cmo & ~is_load_reserved) begin // Guest Page fault store
         translated_instr.ex.cause       = ST_GUEST_AMO_PAGE_FAULT;
         translated_instr.ex.origin      = instr_to_translate.data_rs1;
