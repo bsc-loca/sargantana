@@ -131,6 +131,7 @@ assign read_enable = read_next_i & (!empty_int || (empty_int && (instruction_i.i
 assign translate_incoming = (instruction_i.instr.valid & (num_to_translate == '0)) & ~full_o;
 
 rr_exe_mem_instr_t instr_to_translate;
+localparam int unsigned SV39_VA_BITS = 39;
 assign instr_to_translate = translate_incoming ? instruction_i : control_table[tlb_tail];
 
 // A translation can be done if there is a hit in the dTLB
@@ -140,6 +141,7 @@ assign translate_enable = dtlb_comm_i.tlb_ready & !dtlb_comm_i.resp.miss & instr
 always_comb begin 
     logic is_load_reserved;
     logic is_hlvx_inst;
+    logic is_cbm_inst;
     logic [1:0] active_pmm_mode;
     logic [63:0] physical_mask;
     logic [63:0] virtual_mask;
@@ -147,6 +149,10 @@ always_comb begin
     is_load_reserved = (instr_to_translate.instr.instr_type == AMO_LRW) || (instr_to_translate.instr.instr_type == AMO_LRD);
     translated_instr = instr_to_translate;
     is_hlvx_inst     = (instr_to_translate.instr.instr_type == HLVX_HU) || (instr_to_translate.instr.instr_type ==HLVX_WU);
+    // cbo.clean/flush/inval are allowed when a load or a store would be, and never
+    // need D=1, so they fault only when the access is not even readable.
+    is_cbm_inst      = (instr_to_translate.instr.instr_type == CBO_CLEAN) || (instr_to_translate.instr.instr_type == CBO_FLUSH) ||
+                       (instr_to_translate.instr.instr_type == CBO_INVAL);
     
     active_pmm_mode = riscv_pkg::PMM_DISABLED;
     if (!is_hlvx_inst) begin
@@ -214,13 +220,24 @@ always_comb begin
         translated_instr.ex.tinst   = '0;
         translated_instr.ex.gva         = ld_st_v_mode_i;
         translated_instr.ex.valid       = 1'b1;
+    // Non-canonical Sv39 address (satp or vsatp): bits 63:38 must all equal bit 38.
+    // Checked before the TLB results: the TLB only sees VA bits 38:12, so it can
+    // neither fault on such an address nor be trusted to (under VS-stage
+    // translation it would report a guest-page fault instead).
+    end else if (en_ld_st_translation_i && (masked_addr[SV39_VA_BITS-1] ? !(&masked_addr[63:SV39_VA_BITS]) : |masked_addr[63:SV39_VA_BITS])) begin
+        translated_instr.ex.cause  = (instr_to_translate.is_amo_store_or_cmo && ~is_load_reserved) ? ST_AMO_PAGE_FAULT : LD_PAGE_FAULT;
+        translated_instr.ex.origin = instr_to_translate.data_rs1;
+        translated_instr.ex.origin2 = '0;
+        translated_instr.ex.tinst   = '0;
+        translated_instr.ex.gva    = ld_st_v_mode_i;
+        translated_instr.ex.valid  = 1'b1;
     end else if (dtlb_comm_i.resp.xcpt.store & instr_to_translate.is_amo_store_or_cmo & ~is_load_reserved & ((!instr_to_translate.is_cmo) | (instr_to_translate.instr.instr_type == CBO_ZERO)) ) begin // Page fault store, only CBO Zero 
         // A walk that failed on a page-table read outside mapped memory is an access fault.
         translated_instr.ex.cause       = dtlb_comm_i.resp.access_fault ? ST_AMO_ACCESS_FAULT : ST_AMO_PAGE_FAULT;
         translated_instr.ex.origin      = instr_to_translate.data_rs1;
         translated_instr.ex.origin2 = '0;
         translated_instr.ex.tinst   = '0;
-        translated_instr.ex.gva         = '0;
+        translated_instr.ex.gva         = ld_st_v_mode_i; // tval holds a guest virtual address when V=1
         translated_instr.ex.valid       = 1'b1;
     end else if ((~is_hlvx_inst && dtlb_comm_i.resp.xcpt.load) || (is_hlvx_inst && dtlb_comm_i.resp.xcpt.fetch)) begin // Page fault load
         // A walk that failed on a page-table read outside mapped memory is an access fault.
@@ -230,10 +247,11 @@ always_comb begin
         translated_instr.ex.origin      = instr_to_translate.data_rs1;
         translated_instr.ex.origin2 = '0;
         translated_instr.ex.tinst   = '0;
-        translated_instr.ex.gva         = '0;
+        translated_instr.ex.gva         = ld_st_v_mode_i; // tval holds a guest virtual address when V=1
         translated_instr.ex.valid       = 1'b1;
                                                       // Translation is a G-stage: Address bits 63:41 must all be zeros, or else a guest-page-fault exception occurs:
-    end else if ((dtlb_comm_i.resp.guest_xcpt.store | ((en_ld_st_g_translation_i & ~en_ld_st_translation_i) & (|instr_to_translate.data_rs1[63:PHY_VIRT_MAX_ADDR_SIZE-1]))) 
+    end else if (((is_cbm_inst ? dtlb_comm_i.resp.guest_xcpt.load : dtlb_comm_i.resp.guest_xcpt.store) |
+                  ((en_ld_st_g_translation_i & ~en_ld_st_translation_i) & (|instr_to_translate.data_rs1[63:PHY_VIRT_MAX_ADDR_SIZE-1]))) 
                 & instr_to_translate.is_amo_store_or_cmo & ~is_load_reserved) begin // Guest Page fault store
         translated_instr.ex.cause       = ST_GUEST_AMO_PAGE_FAULT;
         translated_instr.ex.origin      = instr_to_translate.data_rs1;
@@ -252,13 +270,6 @@ always_comb begin
         translated_instr.ex.tinst   = '0;
         translated_instr.ex.gva         = ld_st_v_mode_i;
         translated_instr.ex.valid       = 1'b1;
-    end else if (((en_ld_st_translation_i) && (masked_addr[VIRT_ADDR_SIZE-1] ? !(&masked_addr[63:VIRT_ADDR_SIZE]) : | masked_addr[63:VIRT_ADDR_SIZE]))) begin
-        translated_instr.ex.cause  = (instr_to_translate.is_amo_store_or_cmo && ~is_load_reserved) ? ST_AMO_PAGE_FAULT : LD_PAGE_FAULT;
-        translated_instr.ex.origin = instr_to_translate.data_rs1;
-        translated_instr.ex.origin2 = '0;
-        translated_instr.ex.tinst   = '0;
-        translated_instr.ex.gva    = ld_st_v_mode_i;
-        translated_instr.ex.valid  = 1'b1;
     // Access fault when the physical address is outside the implemented memory:
     // the untranslated address in Bare mode, or the translated one (the TLB
     // returns the full PPN) when any translation stage is on, including
@@ -437,7 +448,11 @@ assign dtlb_comm_o.req.passthrough = 1'b0;
 assign dtlb_comm_o.req.instruction = 1'b0;
 assign dtlb_comm_o.req.asid = (en_ld_st_translation_i && ld_st_v_mode_i) ? csr_vsatp_asid_i[drac_pkg::ASID_SIZE-1:0] : csr_satp_asid_i[drac_pkg::ASID_SIZE-1:0];
 assign dtlb_comm_o.req.vmid = (en_ld_st_g_translation_i && ld_st_v_mode_i) ? csr_hgatp_vmid_i[drac_pkg::ASID_SIZE-2-1:0] : '0;
-assign dtlb_comm_o.req.store = instr_to_translate.is_store | instr_to_translate.is_amo | instr_to_translate.is_cmo | (instr_to_translate.instr.instr_type == CMO_PREFETCH_W);
+// LR is a load for translation: it needs read permission only and must not
+// require (or wait for) a set D bit.
+logic lr_to_translate;
+assign lr_to_translate = (instr_to_translate.instr.instr_type == AMO_LRW) || (instr_to_translate.instr.instr_type == AMO_LRD);
+assign dtlb_comm_o.req.store = instr_to_translate.is_store | (instr_to_translate.is_amo & ~lr_to_translate) | instr_to_translate.is_cmo | (instr_to_translate.instr.instr_type == CMO_PREFETCH_W);
 
 assign empty_int = (num_to_exe == '0) && st_buff_empty && (num_to_translate == '0);
 `ifdef SARG_BYPASS_LSQ
