@@ -137,6 +137,18 @@ assign instr_to_translate = translate_incoming ? instruction_i : control_table[t
 // A translation can be done if there is a hit in the dTLB
 assign translate_enable = dtlb_comm_i.tlb_ready & !dtlb_comm_i.resp.miss & instr_to_translate.instr.valid;
 
+// Guest-page fault reporting for two-stage translations (htval/mtval2, htinst/mtinst).
+// When the G-stage fault happened on the implicit read of a VS-stage PTE, the
+// faulting GPA is that PTE's, {page-table page, PTE offset}, not the access's,
+// and htinst/mtinst take the RV64 implicit-read pseudoinstruction 0x00003000
+// (the PTW only reads PTEs: A/D bits are not updated in hardware).
+bus64_t guest_fault_gpa;
+bus64_t guest_fault_tinst;
+assign guest_fault_gpa   = 64'({dtlb_comm_i.resp.guest_ppn,
+                                 dtlb_comm_i.resp.guest_implicit ? dtlb_comm_i.resp.guest_pte_off
+                                                                 : instr_to_translate.data_rs1[11:0]});
+assign guest_fault_tinst = (en_ld_st_translation_i && ld_st_v_mode_i && dtlb_comm_i.resp.guest_implicit) ? 64'h0000_3000 : '0;
+
 
 always_comb begin 
     logic is_load_reserved;
@@ -255,9 +267,9 @@ always_comb begin
                 & instr_to_translate.is_amo_store_or_cmo & ~is_load_reserved) begin // Guest Page fault store
         translated_instr.ex.cause       = ST_GUEST_AMO_PAGE_FAULT;
         translated_instr.ex.origin      = instr_to_translate.data_rs1;
-        translated_instr.ex.origin2 = (en_ld_st_translation_i && ld_st_v_mode_i) ? (({dtlb_comm_i.resp.guest_ppn, instr_to_translate.data_rs1[11:0]}) >> 2) :
+        translated_instr.ex.origin2 = (en_ld_st_translation_i && ld_st_v_mode_i) ? (guest_fault_gpa >> 2) :
                                                  (instr_to_translate.data_rs1 >> 2); //GVA = GPA in G-stage only translations
-        translated_instr.ex.tinst   = '0;
+        translated_instr.ex.tinst   = guest_fault_tinst;
         translated_instr.ex.gva         = ld_st_v_mode_i;
         translated_instr.ex.valid       = 1'b1;
     end else if (((~is_hlvx_inst && dtlb_comm_i.resp.guest_xcpt.load) || (is_hlvx_inst && dtlb_comm_i.resp.guest_xcpt.fetch))
@@ -265,9 +277,9 @@ always_comb begin
                 || ((~instr_to_translate.is_amo_store_or_cmo | is_load_reserved | is_hlvx_inst) & (en_ld_st_g_translation_i & ~en_ld_st_translation_i) & (|instr_to_translate.data_rs1[63:PHY_VIRT_MAX_ADDR_SIZE-1]))) begin // Guest Page fault load
         translated_instr.ex.cause       = LD_GUEST_PAGE_FAULT;
         translated_instr.ex.origin      = instr_to_translate.data_rs1;
-        translated_instr.ex.origin2 = (en_ld_st_translation_i && ld_st_v_mode_i) ? (({dtlb_comm_i.resp.guest_ppn, instr_to_translate.data_rs1[11:0]}) >> 2) :
+        translated_instr.ex.origin2 = (en_ld_st_translation_i && ld_st_v_mode_i) ? (guest_fault_gpa >> 2) :
                                                  (instr_to_translate.data_rs1 >> 2); //GVA = GPA in G-stage only translations
-        translated_instr.ex.tinst   = '0;
+        translated_instr.ex.tinst   = guest_fault_tinst;
         translated_instr.ex.gva         = ld_st_v_mode_i;
         translated_instr.ex.valid       = 1'b1;
     // Access fault when the physical address is outside the implemented memory:
