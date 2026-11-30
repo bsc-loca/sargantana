@@ -200,7 +200,7 @@ always_comb begin
  
     if (is_hlvx_inst) begin
         masked_addr = instr_to_translate.data_rs1;
-    end else if (ld_st_v_mode_i) begin
+    end else if (en_ld_st_translation_i) begin
         masked_addr = (instr_to_translate.data_rs1 & physical_mask) | virtual_mask;
     end else begin
         masked_addr = instr_to_translate.data_rs1 & physical_mask;
@@ -246,7 +246,7 @@ always_comb begin
     end else if (dtlb_comm_i.resp.xcpt.store & instr_to_translate.is_amo_store_or_cmo & ~is_load_reserved & ((!instr_to_translate.is_cmo) | (instr_to_translate.instr.instr_type == CBO_ZERO)) ) begin // Page fault store, only CBO Zero 
         // A walk that failed on a page-table read outside mapped memory is an access fault.
         translated_instr.ex.cause       = dtlb_comm_i.resp.access_fault ? ST_AMO_ACCESS_FAULT : ST_AMO_PAGE_FAULT;
-        translated_instr.ex.origin      = instr_to_translate.data_rs1;
+        translated_instr.ex.origin      = masked_addr;
         translated_instr.ex.origin2 = '0;
         translated_instr.ex.tinst   = '0;
         translated_instr.ex.gva         = ld_st_v_mode_i; // tval holds a guest virtual address when V=1
@@ -256,29 +256,29 @@ always_comb begin
         translated_instr.ex.cause       = dtlb_comm_i.resp.access_fault
                                         ? (instr_to_translate.is_cmo ? ST_AMO_ACCESS_FAULT : LD_ACCESS_FAULT)
                                         : (instr_to_translate.is_cmo ? ST_AMO_PAGE_FAULT   : LD_PAGE_FAULT);
-        translated_instr.ex.origin      = instr_to_translate.data_rs1;
+        translated_instr.ex.origin      = masked_addr;
         translated_instr.ex.origin2 = '0;
         translated_instr.ex.tinst   = '0;
         translated_instr.ex.gva         = ld_st_v_mode_i; // tval holds a guest virtual address when V=1
         translated_instr.ex.valid       = 1'b1;
                                                       // Translation is a G-stage: Address bits 63:41 must all be zeros, or else a guest-page-fault exception occurs:
     end else if (((is_cbm_inst ? dtlb_comm_i.resp.guest_xcpt.load : dtlb_comm_i.resp.guest_xcpt.store) |
-                  ((en_ld_st_g_translation_i & ~en_ld_st_translation_i) & (|instr_to_translate.data_rs1[63:PHY_VIRT_MAX_ADDR_SIZE-1]))) 
+                  ((en_ld_st_g_translation_i & ~en_ld_st_translation_i) & (|masked_addr[63:PHY_VIRT_MAX_ADDR_SIZE-1]))) 
                 & instr_to_translate.is_amo_store_or_cmo & ~is_load_reserved) begin // Guest Page fault store
         translated_instr.ex.cause       = ST_GUEST_AMO_PAGE_FAULT;
-        translated_instr.ex.origin      = instr_to_translate.data_rs1;
+        translated_instr.ex.origin      = masked_addr;
         translated_instr.ex.origin2 = (en_ld_st_translation_i && ld_st_v_mode_i) ? (guest_fault_gpa >> 2) :
-                                                 (instr_to_translate.data_rs1 >> 2); //GVA = GPA in G-stage only translations
+                                                 (masked_addr >> 2); //GVA = GPA in G-stage only translations
         translated_instr.ex.tinst   = guest_fault_tinst;
         translated_instr.ex.gva         = ld_st_v_mode_i;
         translated_instr.ex.valid       = 1'b1;
     end else if (((~is_hlvx_inst && dtlb_comm_i.resp.guest_xcpt.load) || (is_hlvx_inst && dtlb_comm_i.resp.guest_xcpt.fetch))
                 // Translation is a G-stage: Address bits 63:41 must all be zeros, or else a guest-page-fault exception occurs:
-                || ((~instr_to_translate.is_amo_store_or_cmo | is_load_reserved | is_hlvx_inst) & (en_ld_st_g_translation_i & ~en_ld_st_translation_i) & (|instr_to_translate.data_rs1[63:PHY_VIRT_MAX_ADDR_SIZE-1]))) begin // Guest Page fault load
+                || ((~instr_to_translate.is_amo_store_or_cmo | is_load_reserved | is_hlvx_inst) & (en_ld_st_g_translation_i & ~en_ld_st_translation_i) & (|masked_addr[63:PHY_VIRT_MAX_ADDR_SIZE-1]))) begin // Guest Page fault load
         translated_instr.ex.cause       = LD_GUEST_PAGE_FAULT;
-        translated_instr.ex.origin      = instr_to_translate.data_rs1;
+        translated_instr.ex.origin      = masked_addr;
         translated_instr.ex.origin2 = (en_ld_st_translation_i && ld_st_v_mode_i) ? (guest_fault_gpa >> 2) :
-                                                 (instr_to_translate.data_rs1 >> 2); //GVA = GPA in G-stage only translations
+                                                 (masked_addr >> 2); //GVA = GPA in G-stage only translations
         translated_instr.ex.tinst   = guest_fault_tinst;
         translated_instr.ex.gva         = ld_st_v_mode_i;
         translated_instr.ex.valid       = 1'b1;
@@ -289,7 +289,7 @@ always_comb begin
     end else if ((~(en_ld_st_translation_i|en_ld_st_g_translation_i) && (~is_inside_mapped_sections(DracCfg, masked_addr) || (masked_addr >= PHISIC_MEM_LIMIT))) ||
                   ((en_ld_st_translation_i|en_ld_st_g_translation_i) && translate_enable && (~is_inside_mapped_sections(DracCfg, translated_instr.data_rs1) || (translated_instr.data_rs1 >= PHISIC_MEM_LIMIT)))) begin // invalid address
         translated_instr.ex.cause  = (instr_to_translate.is_amo_store_or_cmo && ~is_load_reserved) ? ST_AMO_ACCESS_FAULT : LD_ACCESS_FAULT;
-        translated_instr.ex.origin = instr_to_translate.data_rs1;
+        translated_instr.ex.origin = masked_addr;
         translated_instr.ex.origin2 = '0;
         translated_instr.ex.tinst   = '0;
         translated_instr.ex.gva    = ld_st_v_mode_i;
