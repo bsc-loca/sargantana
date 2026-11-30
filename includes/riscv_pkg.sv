@@ -1189,9 +1189,9 @@ typedef struct packed {   // Wasn't changed for the H ext since is not used
 } status_rv32_t;
 
 typedef struct packed {
-    logic [14:0] wpri5;
+    logic [13:0] wpri5;
     logic [1:0]  hupmm;
-    logic [12:0] wpri4;
+    logic [13:0] wpri4;
     logic [1:0]  vsxl;
     logic [8:0]  wpri3;
     logic        vtsr;
