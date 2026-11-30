@@ -70,7 +70,7 @@ module return_address_stack
             if (elements_amount != 2**_LENGTH_RAS_) begin
                 elements_amount <= elements_amount + 1;
             end
-        end else if(pop_i) begin
+        end else if(pop_i && !empty_o) begin
             head_pointer <= trunc_ras_sum(head_pointer - 1);
 
             elements_amount <= elements_amount - 1;
