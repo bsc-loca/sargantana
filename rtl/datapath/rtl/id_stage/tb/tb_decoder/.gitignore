@@ -3,3 +3,6 @@ libmodule/
 *.vcd
 transcript
 *.ini
+__pycache__/
+sim_build/
+results.xml
