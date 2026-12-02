@@ -28,6 +28,7 @@ module decoder
     input   logic            rstn_i,
     input   logic            flush_i,
     input   logic            stall_i,
+    input   logic            first_decode_i, // Select live decode rather than the saved result
     input   if_id_stage_t    from_f2_i, // Needed to get the original instruction binary
     input   if_id_stage_t    decode_i,
     input   logic            is_compressed_i,
@@ -232,7 +233,7 @@ module decoder
                     decode_instr_int.unit = UNIT_BRANCH;
                     // it is valid if there is no misaligned exception
                     jal_id_if_o.jump_addr = trunc_65_64(imm_value+decode_i.pc_inst); 
-                    jal_id_if_o.valid = !xcpt_addr_misaligned_int & decode_i.valid &
+                    jal_id_if_o.valid = first_decode_i & !xcpt_addr_misaligned_int & decode_i.valid &
                                         !((jal_id_if_o.jump_addr == decode_i.bpred.pred_addr) & 
                                         (decode_i.bpred.decision == PRED_TAKEN));
                     if (!xcpt_addr_misaligned_int && decode_i.valid && ras_link_rd_int) begin
@@ -265,8 +266,9 @@ module decoder
                     end
                     jal_id_if_o.jump_addr = ras_pc_int; 
                     // TODO: Consider not activating this signal for all JALR
-                    jal_id_if_o.valid = ras_pop_int && !ras_empty && !((((jal_id_if_o.jump_addr == decode_i.bpred.pred_addr) &
-                                                        (decode_i.bpred.decision == PRED_TAKEN)) && (!flush_i)) && !stall_i);
+                    jal_id_if_o.valid = first_decode_i && ras_pop_int && !ras_empty &&
+                                        !((jal_id_if_o.jump_addr == decode_i.bpred.pred_addr) &&
+                                          (decode_i.bpred.decision == PRED_TAKEN));
 
                     decode_instr_int.bpred.pred_addr = jal_id_if_o.valid ? ras_pc_int : decode_i.bpred.pred_addr;
                     decode_instr_int.bpred.decision = (jal_id_if_o.valid || (decode_i.bpred.decision == PRED_TAKEN)) 
@@ -3926,8 +3928,9 @@ module decoder
         .rstn_i(rstn_i),
         .clk_i(clk_i),
         .pc_execution_i(decode_instr_int.pc + (is_compressed_i ? 64'h2 : 64'h4)),   // link address: pc + 2 for c.jalr
-        .push_i(ras_push_int && !stall_i && !flush_i),
-        .pop_i(ras_pop_int && !stall_i && !flush_i),
+        // Decode may redirect and save the instruction even when IF/ID is stalled.
+        .push_i(ras_push_int && first_decode_i && !flush_i),
+        .pop_i(ras_pop_int && first_decode_i && !flush_i),
         .return_address_o(ras_pc_int),
         .empty_o(ras_empty)
     );

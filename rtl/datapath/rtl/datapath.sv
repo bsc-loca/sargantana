@@ -523,6 +523,7 @@ endfunction
         .clk_i          (clk_i),
         .rstn_i         (rstn_i),
         .stall_i        (control_int.stall_id),
+        .first_decode_i (src_select_id_ir_q),
         .flush_i        (flush_int.flush_id),
         .from_f2_i      (stage_if_2_id_q),
         .decode_i       (predecoded_data),

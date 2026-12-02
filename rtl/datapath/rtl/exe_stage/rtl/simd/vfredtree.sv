@@ -180,6 +180,8 @@ endgenerate
 
 // --------------------------------------------------------------------------------------
 
+metadata_t fp32_metadata_d[($clog2(VLEN/32)+1)*DELAY_SUM_FP32-1:0]; // combinational logic
+metadata_t fp32_metadata_q[($clog2(VLEN/32)+1)*DELAY_SUM_FP32-1:0]; // register
 
 // reduction tree for 32 bit elements
 generate
@@ -559,6 +561,9 @@ endgenerate
 
 // --------------------------------------------------------------------------------------
 
+metadata_t fp64_metadata_d[($clog2(VLEN/64)+1)*DELAY_SUM_FP64-1:0]; // combinational logic
+metadata_t fp64_metadata_q[($clog2(VLEN/64)+1)*DELAY_SUM_FP64-1:0]; // register
+
 // reduction tree for 64 bit elements
 generate
 for (i = 0; i < ((VLEN/64)-1); i++) begin : fp64_adders
@@ -875,9 +880,6 @@ vfred_fpadd #(
  *      inval
  */
 
-metadata_t fp32_metadata_d[($clog2(VLEN/32)+1)*DELAY_SUM_FP32-1:0]; // combinational logic
-metadata_t fp32_metadata_q[($clog2(VLEN/32)+1)*DELAY_SUM_FP32-1:0]; // register
-
 always_comb begin
     fp32_metadata_d[0] = '0;
     fp32_metadata_d[0].instr_type   = instr_type_i;
@@ -959,9 +961,6 @@ generate
 endgenerate
 
 // --------------------------------------------------------------------------------------
-
-metadata_t fp64_metadata_d[($clog2(VLEN/64)+1)*DELAY_SUM_FP64-1:0]; // combinational logic
-metadata_t fp64_metadata_q[($clog2(VLEN/64)+1)*DELAY_SUM_FP64-1:0]; // register
 
 always_comb begin
     fp64_metadata_d[0] = '0;
