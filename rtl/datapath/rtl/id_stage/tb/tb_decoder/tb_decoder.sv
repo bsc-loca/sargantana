@@ -60,6 +60,7 @@ module tb_decoder();
 //-----------------------------
 
     decoder decoder_inst(
+        .first_decode_i(1'b1),
         .decode_i(tb_decode_i),
         .decode_instr_o(tb_decode_instr_o),
         .jal_id_if_o(tb_jal_id_if_o)

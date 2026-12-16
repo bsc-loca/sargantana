@@ -115,6 +115,7 @@ logic [(MAX_VELEM*9)-1:0] mask_buffer;
 logic [DCACHE_RESP_DATA_WIDTH-1:0] vstore_buffer_d, vstore_buffer_q;
 logic masked_op_d, masked_op_q;
 logic [63:0] stride_d, stride_q, stride_neg;
+logic [63:0] vidx;
 logic [3:0] log_stride_d, log_stride_q;
 logic [MAX_VELEM-1:0] load_mask;
 logic [MAX_VELEM_LOG-1:0] req_tag_d, req_tag_q;
@@ -176,6 +177,12 @@ always_comb begin
     misaligned_addr_d = misaligned_addr_q;
     misaligned_data_d = misaligned_data_q;
     misaligned_id_d = misaligned_id_q;
+    case (memp_instr_q.instr.mem_size)
+        4'b0000: vidx = {56'b0, mask_buffer[(trunc_dcachedatalog_shift3((velem_cnt_q*8) +MAX_VELEM))+:8 ]};
+        4'b0101: vidx = {48'b0, mask_buffer[(trunc_dcachedatalog_shift4((velem_cnt_q*16)+MAX_VELEM))+:16]};
+        4'b0110: vidx = {32'b0, mask_buffer[(trunc_dcachedatalog_shift4((velem_cnt_q*32)+MAX_VELEM))+:32]};
+        default: vidx =         mask_buffer[(trunc_dcachedatalog_shift5((velem_cnt_q*64)+MAX_VELEM))+:64];
+    endcase
     case (vmem_ops_state_q)
         VL_UNIT: begin
             // Requests always aligned to 128 bits
@@ -614,20 +621,13 @@ always_comb begin
             misaligned_prev_state_d = VS_STRIDED;
         end
         VL_INDEXED: begin
+            memp_instr_o.data_rs1 = trunc_64_sum(vaddr_q + vidx);
             case (vsew_q)
-            //We asume the granularity always depends on the SEW
-            //(vlxe instructions only)
                 SEW_8: begin
                     memp_instr_o.instr.mem_size = 4'b0000;
-                    memp_instr_o.data_rs1 = trunc_64_sum(vaddr_q + {56'b0, mask_buffer[(trunc_dcachedatalog_shift3((velem_cnt_q*8)+MAX_VELEM))+:8]});
                 end
                 SEW_16: begin
                     memp_instr_o.instr.mem_size = 4'b0001;
-                    if (memp_instr_q.instr.mem_size == 4'b0000) begin
-                        memp_instr_o.data_rs1 = trunc_64_sum(vaddr_q + {56'b0, mask_buffer[(trunc_dcachedatalog_shift3((velem_cnt_q*8)+MAX_VELEM))+:8]});
-                    end else begin
-                        memp_instr_o.data_rs1 = trunc_64_sum(vaddr_q + {48'b0, mask_buffer[(trunc_dcachedatalog_shift4((velem_cnt_q*16)+MAX_VELEM))+:16]});
-                    end
                     misalign_xcpt_int = memp_instr_o.data_rs1[0];
                     if (misalign_xcpt_int) begin
                         misaligned_vl_d = 4'd2;
@@ -636,13 +636,6 @@ always_comb begin
                 end
                 SEW_32: begin
                     memp_instr_o.instr.mem_size = 4'b0010;
-                    if (memp_instr_q.instr.mem_size == 4'b0000) begin
-                        memp_instr_o.data_rs1 = trunc_64_sum(vaddr_q + {56'b0, mask_buffer[(trunc_dcachedatalog_shift3((velem_cnt_q*8)+MAX_VELEM))+:8]});
-                    end else if (memp_instr_q.instr.mem_size == 4'b0101) begin
-                        memp_instr_o.data_rs1 = trunc_64_sum(vaddr_q + {48'b0, mask_buffer[(trunc_dcachedatalog_shift4((velem_cnt_q*16)+MAX_VELEM))+:16]});
-                    end else begin
-                        memp_instr_o.data_rs1 = trunc_64_sum(vaddr_q + {32'b0, mask_buffer[(trunc_dcachedatalog_shift4((velem_cnt_q*32)+MAX_VELEM))+:32]});
-                    end
                     misalign_xcpt_int = |memp_instr_o.data_rs1[1:0];
                     if (misalign_xcpt_int) begin
                         misaligned_vl_d = 4'd4;
@@ -651,15 +644,6 @@ always_comb begin
                 end
                 default: begin
                     memp_instr_o.instr.mem_size = 4'b0011;
-                    if (memp_instr_q.instr.mem_size == 4'b0000) begin
-                        memp_instr_o.data_rs1 = trunc_64_sum(vaddr_q + {56'b0, mask_buffer[(trunc_dcachedatalog_shift3((velem_cnt_q*8)+MAX_VELEM))+:8]});
-                    end else if (memp_instr_q.instr.mem_size == 4'b0101) begin
-                        memp_instr_o.data_rs1 = trunc_64_sum(vaddr_q + {48'b0, mask_buffer[(trunc_dcachedatalog_shift4((velem_cnt_q*16)+MAX_VELEM))+:16]});
-                    end else if (memp_instr_q.instr.mem_size == 4'b0110) begin
-                        memp_instr_o.data_rs1 = trunc_64_sum(vaddr_q + {32'b0, mask_buffer[(trunc_dcachedatalog_shift4((velem_cnt_q*32)+MAX_VELEM))+:32]});
-                    end else begin
-                        memp_instr_o.data_rs1 = trunc_64_sum(vaddr_q + mask_buffer[(trunc_dcachedatalog_shift5((velem_cnt_q*64)+MAX_VELEM))+:64]);
-                    end
                     misalign_xcpt_int = |memp_instr_o.data_rs1[2:0];
                     if (misalign_xcpt_int) begin
                         misaligned_vl_d = 4'd8;
@@ -686,24 +670,17 @@ always_comb begin
             misaligned_prev_state_d = VL_INDEXED;
         end
         VS_INDEXED: begin
+            memp_instr_o.data_rs1 = trunc_64_sum(vaddr_q + vidx);
             case (vsew_q)
-            //We asume the granularity always depends on the SEW
-            //(vsxe instructions only)
                 SEW_8: begin
                     memp_instr_o.instr.instr_type = SB;
                     memp_instr_o.instr.mem_size = 4'b0000;
                     memp_instr_o.data_rs2 = vstore_buffer_q >> padd_dcachedatalog_plus1(velem_cnt_q[DCACHE_RESP_DATA_LOG-3-1:0] << 3);
-                    memp_instr_o.data_rs1 = trunc_64_sum(vaddr_q + {56'b0, mask_buffer[(trunc_dcachedatalog_shift3((velem_cnt_q*8)+MAX_VELEM))+:8]});
                 end
                 SEW_16: begin
                     memp_instr_o.instr.instr_type = SH;
                     memp_instr_o.instr.mem_size = 4'b0001;
                     memp_instr_o.data_rs2 = vstore_buffer_q >> padd_dcachedatalog_plus1(velem_cnt_q[DCACHE_RESP_DATA_LOG-3-2:0] << 4);
-                    if (memp_instr_q.instr.mem_size == 4'b0000) begin
-                        memp_instr_o.data_rs1 = trunc_64_sum(vaddr_q + {56'b0, mask_buffer[(trunc_dcachedatalog_shift3((velem_cnt_q*8)+MAX_VELEM))+:8]});
-                    end else begin
-                        memp_instr_o.data_rs1 = trunc_64_sum(vaddr_q + {48'b0, mask_buffer[(trunc_dcachedatalog_shift4((velem_cnt_q*16)+MAX_VELEM))+:16]});
-                    end
                     misalign_xcpt_int = memp_instr_o.data_rs1[0];
                     if (misalign_xcpt_int) begin
                         misaligned_vl_d = 4'd2;
@@ -714,13 +691,6 @@ always_comb begin
                     memp_instr_o.instr.instr_type = SW;
                     memp_instr_o.instr.mem_size = 4'b0010;
                     memp_instr_o.data_rs2 = vstore_buffer_q >> padd_dcachedatalog_plus1(velem_cnt_q[DCACHE_RESP_DATA_LOG-3-3:0] << 5);
-                    if (memp_instr_q.instr.mem_size == 4'b0000) begin
-                        memp_instr_o.data_rs1 = trunc_64_sum(vaddr_q + {56'b0, mask_buffer[(trunc_dcachedatalog_shift3((velem_cnt_q*8)+MAX_VELEM))+:8]});
-                    end else if (memp_instr_q.instr.mem_size == 4'b0101) begin
-                        memp_instr_o.data_rs1 = trunc_64_sum(vaddr_q + {48'b0, mask_buffer[(trunc_dcachedatalog_shift4((velem_cnt_q*16)+MAX_VELEM))+:16]});
-                    end else begin
-                        memp_instr_o.data_rs1 = trunc_64_sum(vaddr_q + {32'b0, mask_buffer[(trunc_dcachedatalog_shift4((velem_cnt_q*32)+MAX_VELEM))+:32]});
-                    end
                     misalign_xcpt_int = |memp_instr_o.data_rs1[1:0];
                     if (misalign_xcpt_int) begin
                         misaligned_vl_d = 4'd4;
@@ -731,15 +701,6 @@ always_comb begin
                     memp_instr_o.instr.instr_type = SD;
                     memp_instr_o.instr.mem_size = 4'b0011;
                     memp_instr_o.data_rs2 = vstore_buffer_q >> padd_dcachedatalog_plus1(velem_cnt_q[DCACHE_RESP_DATA_LOG-3-4:0] << 6);
-                    if (memp_instr_q.instr.mem_size == 4'b0000) begin
-                        memp_instr_o.data_rs1 = trunc_64_sum(vaddr_q + {56'b0, mask_buffer[(trunc_dcachedatalog_shift3((velem_cnt_q*8)+MAX_VELEM))+:8]});
-                    end else if (memp_instr_q.instr.mem_size == 4'b0101) begin
-                        memp_instr_o.data_rs1 = trunc_64_sum(vaddr_q + {48'b0, mask_buffer[(trunc_dcachedatalog_shift4((velem_cnt_q*16)+MAX_VELEM))+:16]});
-                    end else if (memp_instr_q.instr.mem_size == 4'b0110) begin
-                        memp_instr_o.data_rs1 = trunc_64_sum(vaddr_q + {32'b0, mask_buffer[(trunc_dcachedatalog_shift4((velem_cnt_q*32)+MAX_VELEM))+:32]});
-                    end else begin
-                        memp_instr_o.data_rs1 = trunc_64_sum(vaddr_q + mask_buffer[(trunc_dcachedatalog_shift5((velem_cnt_q*64)+MAX_VELEM))+:64]);
-                    end
                     misalign_xcpt_int = |memp_instr_o.data_rs1[2:0];
                     if (misalign_xcpt_int) begin
                         misaligned_vl_d = 4'd8;

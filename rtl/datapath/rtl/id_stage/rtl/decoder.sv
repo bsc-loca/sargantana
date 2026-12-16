@@ -28,6 +28,7 @@ module decoder
     input   logic            rstn_i,
     input   logic            flush_i,
     input   logic            stall_i,
+    input   logic            first_decode_i, // Select live decode rather than the saved result
     input   if_id_stage_t    from_f2_i, // Needed to get the original instruction binary
     input   if_id_stage_t    decode_i,
     input   logic            is_compressed_i,
@@ -232,7 +233,7 @@ module decoder
                     decode_instr_int.unit = UNIT_BRANCH;
                     // it is valid if there is no misaligned exception
                     jal_id_if_o.jump_addr = trunc_65_64(imm_value+decode_i.pc_inst); 
-                    jal_id_if_o.valid = !xcpt_addr_misaligned_int & decode_i.valid &
+                    jal_id_if_o.valid = first_decode_i & !xcpt_addr_misaligned_int & decode_i.valid &
                                         !((jal_id_if_o.jump_addr == decode_i.bpred.pred_addr) & 
                                         (decode_i.bpred.decision == PRED_TAKEN));
                     if (!xcpt_addr_misaligned_int && decode_i.valid && ras_link_rd_int) begin
@@ -265,8 +266,9 @@ module decoder
                     end
                     jal_id_if_o.jump_addr = ras_pc_int; 
                     // TODO: Consider not activating this signal for all JALR
-                    jal_id_if_o.valid = ras_pop_int && !ras_empty && !((((jal_id_if_o.jump_addr == decode_i.bpred.pred_addr) &
-                                                        (decode_i.bpred.decision == PRED_TAKEN)) && (!flush_i)) && !stall_i);
+                    jal_id_if_o.valid = first_decode_i && ras_pop_int && !ras_empty &&
+                                        !((jal_id_if_o.jump_addr == decode_i.bpred.pred_addr) &&
+                                          (decode_i.bpred.decision == PRED_TAKEN));
 
                     decode_instr_int.bpred.pred_addr = jal_id_if_o.valid ? ras_pc_int : decode_i.bpred.pred_addr;
                     decode_instr_int.bpred.decision = (jal_id_if_o.valid || (decode_i.bpred.decision == PRED_TAKEN)) 
@@ -492,12 +494,16 @@ module decoder
                                     end
                                     F5_CMO_PREFETCH_R: begin
                                         decode_instr_int.regfile_we = 1'b0;
+                                        decode_instr_int.mem_size = '0;
+                                        decode_instr_int.imm[4:0] = '0;
                                         decode_instr_int.mem_type = CMO_PREFETCH;
                                         decode_instr_int.unit = UNIT_MEM;
                                         decode_instr_int.instr_type = CMO_PREFETCH_R;
                                     end
                                     F5_CMO_PREFETCH_W: begin
                                         decode_instr_int.regfile_we = 1'b0;
+                                        decode_instr_int.mem_size = '0;
+                                        decode_instr_int.imm[4:0] = '0;
                                         decode_instr_int.mem_type = CMO_PREFETCH;
                                         decode_instr_int.unit = UNIT_MEM;
                                         decode_instr_int.instr_type = CMO_PREFETCH_W;
@@ -1224,10 +1230,18 @@ module decoder
                                         decode_instr_int.instr_type = VSMUL;
                                     end
                                     F6_VWREDSUMU: begin
-                                        decode_instr_int.instr_type = VWREDSUMU;
+                                        if (sew == SEW_64) begin
+                                            xcpt_illegal_instruction_int = 1'b1;
+                                        end else begin
+                                            decode_instr_int.instr_type = VWREDSUMU;
+                                        end
                                     end
                                     F6_VWREDSUM: begin
-                                        decode_instr_int.instr_type = VWREDSUM;
+                                        if (sew == SEW_64) begin
+                                            xcpt_illegal_instruction_int = 1'b1;
+                                        end else begin
+                                            decode_instr_int.instr_type = VWREDSUM;
+                                        end
                                     end
                                     F6_VANDN: begin
                                         decode_instr_int.instr_type = VANDN;
@@ -2718,10 +2732,18 @@ module decoder
                                         decode_instr_int.instr_type = VFREDOSUM;
                                     end
                                     F6_VFWREDUSUM: begin
-                                        decode_instr_int.instr_type = VFWREDUSUM;
+                                        if (sew == SEW_64) begin
+                                            xcpt_illegal_instruction_int = 1'b1;
+                                        end else begin
+                                            decode_instr_int.instr_type = VFWREDUSUM;
+                                        end
                                     end
                                     F6_VFWREDOSUM: begin
-                                        decode_instr_int.instr_type = VFWREDOSUM;
+                                        if (sew == SEW_64) begin
+                                            xcpt_illegal_instruction_int = 1'b1;
+                                        end else begin
+                                            decode_instr_int.instr_type = VFWREDOSUM;
+                                        end
                                     end
                                     F6_VRWFUNARY0: begin
                                         if (decode_i.inst.vtype.vs1 == VS1_F_S) begin
@@ -3112,6 +3134,9 @@ module decoder
                                     xcpt_illegal_instruction_int = 1'b1;
                                 end
                             endcase
+                            if (decode_i.inst.common.rd != '0) begin
+                                xcpt_illegal_instruction_int = 1'b1;
+                            end
                         end
                         default: begin
                             xcpt_illegal_instruction_int = 1'b1;
@@ -3229,8 +3254,7 @@ module decoder
                                                         decode_instr_int.stall_csr_fence = 1'b1;
                                                     end
                                                     RS2_URET_SRET_MRET: begin
-                                                        decode_instr_int.instr_type = URET;
-                                                        decode_instr_int.stall_csr_fence = 1'b1;
+                                                        xcpt_illegal_instruction_int = 1'b1;
                                                     end
                                                     RS2_WRS_NTO: begin
                                                         decode_instr_int.instr_type = WRS_NTO;
@@ -3308,15 +3332,15 @@ module decoder
                                         end
                                         F7_SINVAL_VMA:begin
                                             decode_instr_int.instr_type = SINVAL_VMA;
-                                            decode_instr_int.stall_csr_fence = 1'b0;
+                                            decode_instr_int.stall_csr_fence = 1'b1;
                                         end
                                         F7_HINVAL_VVMA:begin
                                             decode_instr_int.instr_type = HINVAL_VVMA;
-                                            decode_instr_int.stall_csr_fence = 1'b0;
+                                            decode_instr_int.stall_csr_fence = 1'b1;
                                         end
                                         F7_HINVAL_GVMA:begin
                                             decode_instr_int.instr_type = HINVAL_GVMA;
-                                            decode_instr_int.stall_csr_fence = 1'b0;
+                                            decode_instr_int.stall_csr_fence = 1'b1;
                                         end
                                         F7_SFENCE_W_INVAL_SFENCE_INVAL_IR: begin
                                             if (decode_i.inst.itype.rs1 != 'h0) begin
@@ -3325,7 +3349,7 @@ module decoder
                                                 case (decode_i.inst.rtype.rs2)
                                                     RS2_ECALL_ERET: begin  // rs2 = 5'b00000
                                                         decode_instr_int.instr_type = SFENCE_W_INVAL;
-                                                        decode_instr_int.stall_csr_fence = 1'b0;
+                                                        decode_instr_int.stall_csr_fence = 1'b1;
                                                     end
                                                     RS2_EBREAK_SFENCEVM: begin  // rs2 = 5'b00001
                                                         decode_instr_int.instr_type = SFENCE_INVAL_IR;
@@ -3859,7 +3883,7 @@ module decoder
                 decode_instr_o.ex.origin = jal_id_if_o.jump_addr; // this gives a hint
                 decode_instr_o.ex.origin2 = 'h0;
                 decode_instr_o.ex.tinst  = 'h0;
-                decode_instr_o.ex.gva    = 'h0;
+                decode_instr_o.ex.gva    = v_mode_i;
                 decode_instr_o.instr.ex_valid = 1'b1; 
             end else if (xcpt_illegal_c_instr_int) begin
                 decode_instr_o.ex.valid  = 1'b1;
@@ -3883,7 +3907,7 @@ module decoder
                 decode_instr_o.ex.origin = {32'd0, decode_i.inst};
                 decode_instr_o.ex.origin2 = 'h0;
                 decode_instr_o.ex.tinst  = 'h0;
-                decode_instr_o.ex.gva    = v_mode_i;
+                decode_instr_o.ex.gva    = 'h0;
                 decode_instr_o.instr.ex_valid = 1'b1;
             end else begin
                 decode_instr_o.ex.valid  = 'h0;
@@ -3904,8 +3928,9 @@ module decoder
         .rstn_i(rstn_i),
         .clk_i(clk_i),
         .pc_execution_i(decode_instr_int.pc + (is_compressed_i ? 64'h2 : 64'h4)),   // link address: pc + 2 for c.jalr
-        .push_i(ras_push_int && !stall_i && !flush_i),
-        .pop_i(ras_pop_int && !stall_i && !flush_i),
+        // Decode may redirect and save the instruction even when IF/ID is stalled.
+        .push_i(ras_push_int && first_decode_i && !flush_i),
+        .pop_i(ras_pop_int && first_decode_i && !flush_i),
         .return_address_o(ras_pc_int),
         .empty_o(ras_empty)
     );

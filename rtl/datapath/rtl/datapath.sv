@@ -523,6 +523,7 @@ endfunction
         .clk_i          (clk_i),
         .rstn_i         (rstn_i),
         .stall_i        (control_int.stall_id),
+        .first_decode_i (src_select_id_ir_q),
         .flush_i        (flush_int.flush_id),
         .from_f2_i      (stage_if_2_id_q),
         .decode_i       (predecoded_data),
@@ -967,7 +968,8 @@ assign debug_reg_o.rnm_read_resp = stage_no_stall_rr_q.prs1;
     assign interrupt_ex.origin = 64'b0;
     assign interrupt_ex.origin2 = 64'b0;
     assign interrupt_ex.tinst = 64'b0;
-    assign interrupt_ex.gva = csr_v_mode_i;
+    // Interrupts carry no faulting guest virtual address in xtval.
+    assign interrupt_ex.gva = 1'b0;
     assign instruction_decode_gl.ex_valid = stage_ir_rr_q.ex.valid | resp_csr_cpu_i.csr_interrupt;
     assign ex_gl_in_int = (!stage_ir_rr_q.ex.valid && resp_csr_cpu_i.csr_interrupt) ? interrupt_ex : stage_ir_rr_q.ex ;
 
@@ -1963,4 +1965,3 @@ assign debug_reg_o.rnm_read_resp = stage_no_stall_rr_q.prs1;
     end*/
 
 endmodule
-

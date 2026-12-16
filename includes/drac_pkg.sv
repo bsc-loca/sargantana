@@ -32,6 +32,7 @@ import riscv_pkg::*;
 parameter PHY_ADDR_SIZE = `CONF_SARGANTANA_PHY_ADDR_SIZE;
 
 parameter VIRT_ADDR_SIZE = 41;
+parameter SV39_VA_SIZE = 39;    // Sv39 virtual addresses: bits 63:39 equal bit 38 (satp/vsatp support only Sv39)
 parameter PHY_VIRT_MAX_ADDR_SIZE = (PHY_ADDR_SIZE < VIRT_ADDR_SIZE) ? VIRT_ADDR_SIZE : PHY_ADDR_SIZE;
 
 parameter PHISIC_MEM_LIMIT = (64'h01 << PHY_ADDR_SIZE) - 64'h01; 
@@ -292,6 +293,9 @@ typedef struct packed {
     logic   valid;               // Response valid
     inst_t  data;                // Word of 32 bits from Icache
     logic [PPN_SIZE-1:0] guest_ppn;
+    logic   guest_implicit;      // Guest page fault was on the implicit read of a VS-stage PTE:
+                                 // the faulting GPA is {guest_ppn, guest_pte_off}, not the fetch GPA
+    logic [11:0] guest_pte_off;  // Byte offset of that PTE in page guest_ppn (0 unless guest_implicit)
     logic   instr_page_fault;    // Page Fault from TLB
     logic   instr_access_fault;  // Instruction access fault after translation
     logic   instr_guest_page_fault; // Guest Page Fault from TLB

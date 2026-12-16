@@ -380,7 +380,9 @@ always_comb begin
             end
             ////////////////////////////////////////////////// Read head of LSQ
             ReadHead: begin
-                if (empty_lsq || blocked_store) begin
+                // A memory-side commit fault is not yet in the graduation list.
+                // Do not issue/pop a younger request before the trap flush arrives.
+                if (empty_lsq || blocked_store || exception_mem_commit_o.valid) begin
                     req_cpu_dcache_valid_int    = 1'b0;     // No Request
                     read_next_lsq               = 1'b0;     // No Advance LSQ 
                     mem_commit_stall_s0         = 1'b0;     // No Stall of Commit
@@ -445,8 +447,9 @@ always_comb begin
                     end
 
                     // Advance LSQ when a transaction is performed OR if the instruction has an exception
+                    // Keep a fault queued while an older CMO prevents forwarding it to s1.
                     read_next_lsq = (req_cpu_dcache_valid_int & resp_dcache_cpu_i.ready & ~stall_after_flush_lsq)
-                                  | (instruction_to_dcache.ex.valid & (((~store_on_fly) & (~amo_on_fly)) | (mem_gl_index_o == instruction_to_dcache.gl_index)))
+                                  | (instruction_to_dcache.ex.valid & (((~store_on_fly) & (~amo_on_fly) & (~cmo_on_fly)) | (mem_gl_index_o == instruction_to_dcache.gl_index)))
                                   | ((commit_store_or_amo_i[0] | commit_store_or_amo_i[1]) & ~instruction_to_dcache.ex.valid & req_cpu_dcache_o.is_amo_store_or_cmo & ~instruction_to_dcache.load_mask[0])
                                                                                            & ~full_pmrq_q & ~vstore_packer_full;
                 end
@@ -1007,7 +1010,7 @@ always_comb begin
                 vload_packer_nelem_d[vload_packer_write_idx] = 'h0;
                 vload_packer_write = 1'b1;
             end
-        end else if (instruction_s1_d.instr.valid && !(instruction_s1_d.velem_incr >= vl_to_dcache)) begin
+        end else if (instruction_s1_d.instr.valid && instruction_s1_d.is_store && !(instruction_s1_d.velem_incr >= vl_to_dcache)) begin
             for (int i = (VECTOR_PACKER_NUM_ENTRIES-1); i>=0; --i) begin
                 if ((vstore_packer_id_q[i] == instruction_s1_d.gl_index) && !vstore_packer_write_hit && (vstore_packer_nelem_q[i] != '1)) begin
                     vstore_packer_write_hit = 1'b1;
@@ -1293,4 +1296,3 @@ assign pmu_exe_store_o = req_cpu_dcache_o.valid & req_cpu_dcache_o.is_store;
 `endif
 
 endmodule
-

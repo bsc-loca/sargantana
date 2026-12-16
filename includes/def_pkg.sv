@@ -120,8 +120,8 @@ package def_pkg;
                                                     | riscv_pkg::SSTATUS_SUM
                                                     | riscv_pkg::SSTATUS_MXR;
                                                     
-    localparam logic [63:0] HSTATUS_WRITE_MASK =  riscv_pkg::HSTATUS_VSBE
-                                                | riscv_pkg::HSTATUS_GVA
+    // Guest accesses are little-endian only: VSBE is read-only zero.
+    localparam logic [63:0] HSTATUS_WRITE_MASK =  riscv_pkg::HSTATUS_GVA
                                                 | riscv_pkg::HSTATUS_SPV
                                                 | riscv_pkg::HSTATUS_SPVP
                                                 | riscv_pkg::HSTATUS_HU
@@ -134,10 +134,10 @@ package def_pkg;
                                                 | riscv_pkg::MIP_VSTIP
                                                 | riscv_pkg::MIP_VSEIP;
                                                 
+    // GEILEN == 0: guest external interrupts (SGEIP/SGEIE) are read-only zero.
     localparam logic [63:0] HS_DELEG_INTERRUPTS = riscv_pkg::MIP_VSSIP
                                                 | riscv_pkg::MIP_VSTIP
-                                                | riscv_pkg::MIP_VSEIP
-                                                | riscv_pkg::MIP_SGEIP;
+                                                | riscv_pkg::MIP_VSEIP;
     
     // read mask for SIP and SIE over MIP
     localparam logic [63:0] SMODE_SIP_SIE_READ_MASK = riscv_pkg::MIP_SSIP
@@ -147,8 +147,7 @@ package def_pkg;
     // read mask for HIP and HIE over MIP
     localparam logic [63:0] HMODE_HIP_HIE_READ_MASK = riscv_pkg::MIP_VSSIP
                                                     | riscv_pkg::MIP_VSTIP
-                                                    | riscv_pkg::MIP_VSEIP
-                                                    | riscv_pkg::MIP_SGEIP;
+                                                    | riscv_pkg::MIP_VSEIP;
 
     // exception
     typedef struct packed {
