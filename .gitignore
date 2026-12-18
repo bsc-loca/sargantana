@@ -2,6 +2,7 @@ spyglass_reports/
 *.swp
 *.tmp
 lib_module/
+lib_mem_unit/
 modelsim.ini
 transcript
 vsim.wlf
