@@ -91,7 +91,10 @@ name_fails=$(cat $artifact | grep -i "fail\|*** results of file:" | grep -v "War
 name_path_error=$(cat $artifact | grep -i "No such file\|*** results of file:")
 name_pass_messages=$(cat $artifact | grep -i "pass\|passed\|*** results of file:")
 
-#Return value for the error
+# Exit status is a bitmask of the failed checks, so the value says which ones
+# failed (warnings are reported but never fail the run):
+#    1 errors    2 fails    4 "No such file"    8 no pass messages
+#   16 missing testbench directories
 ret_val=0
 
 echo "errors"
@@ -101,7 +104,7 @@ if [ $rval -ne 0 ]; then
     echo -e "$RED"
     echo "$name_errors"
     echo -e "$NC"
-	ret_val+=1
+	ret_val=$((ret_val | 1))
 fi
 
 echo "warnings"
@@ -111,7 +114,7 @@ if [ $rval -ne 0 ]; then
   	echo -e "$RED"
     echo "$name_warnings"
     echo -e "$NC"
-	ret_val+=0
+	: # warnings do not fail the run
 fi
 
 echo "fails"
@@ -121,7 +124,7 @@ if [ $rval -ne 0 ]; then
   	echo -e "$RED"
     echo "$name_fails"
     echo -e "$NC"
-	ret_val+=3
+	ret_val=$((ret_val | 2))
 fi
 
 echo "path_error"
@@ -131,7 +134,7 @@ if [ $rval -ne 0 ]; then
   	echo -e "$RED"
     echo "$name_path_error"
     echo -e "$NC"
-	ret_val+=4
+	ret_val=$((ret_val | 4))
 fi
 
 echo "pass_messages"
@@ -142,7 +145,7 @@ if [ $rval -ne 0 ]; then
   	echo -e "$name_pass_messages"
     echo "No pass messages detected"
     echo -e "$NC"
-	ret_val+=5
+	ret_val=$((ret_val | 8))
 fi
 
 echo "missing_testbench_dirs"
@@ -150,7 +153,7 @@ if [ "$missing" -gt 0 ]; then
   	echo -e "$RED"
     echo "$missing testbench directories were missing"
     echo -e "$NC"
-	ret_val+=6
+	ret_val=$((ret_val | 16))
 fi
 
 echo $ret_val
