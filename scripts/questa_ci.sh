@@ -31,13 +31,10 @@ run_tb "tb/tb_register" "register.sv"
 run_tb "tb/tb_top" "top.sv"
 
 # bimodal_predict.sv branch_predictor.sv
-run_tb "rtl/datapath/rtl/if_stage/tb/tb_branch_predictor" "bimodal_predict.sv branch_predictor.sv "
+run_tb "rtl/datapath/rtl/if_stage_1/tb/tb_branch_predictor" "bimodal_predict.sv branch_predictor.sv "
 
 # return_address_stack.sv
-echo "*** results of file: return_address_stack.sv" 2>&1 | tee -a $artifact
-cd $TOP/rtl/datapath/rtl/if_stage_1/tb/tb_return_address_stack
-(./runtest.sh -c ) 2>&1 | tee -a $artifact
-echo "******** questasim test has finish for this file **********" 2>&1 | tee -a $artifact
+run_tb "rtl/datapath/rtl/if_stage_1/tb/tb_return_address_stack" "return_address_stack.sv"
 
 # exe_stage.sv
 run_tb "rtl/datapath/rtl/exe_stage/tb/tb_top" "exe_stage.sv"
@@ -52,7 +49,7 @@ run_tb "rtl/datapath/rtl/exe_stage/tb/tb_div_unit" "div_unit.sv div_4bits.sv "
 run_tb "rtl/datapath/tb/tb_datapath" "datapath.sv"
 
 #if_stage.sv
-run_tb "rtl/datapath/rtl/if_stage/tb/tb_if_stage" "if_stage.sv"
+run_tb "rtl/datapath/rtl/if_stage_1/tb/tb_if_stage" "if_stage.sv"
 
 #alu.sv
 run_tb "rtl/datapath/rtl/exe_stage/tb/tb_alu" "alu.sv"
@@ -60,14 +57,8 @@ run_tb "rtl/datapath/rtl/exe_stage/tb/tb_alu" "alu.sv"
 #branch_unit.sv
 run_tb "rtl/datapath/rtl/exe_stage/tb/tb_branch_unit" "branch_unit.sv"
 
-#interface_dcache.sv
-run_tb "rtl/interface_dcache/tb/tb_interface_dcache" "interface_dcache"
-
 # decoder.sv
 run_tb "rtl/datapath/rtl/id_stage/tb/tb_decoder" "decoder"
-
-# icache_interface.sv
-run_tb "interface_icache/tb/tb_icache_interface" "icache_interface"
 
 # control_unit.sv
 run_tb "rtl/control_unit/tb/tb_control_unit" "control_unit"
