@@ -306,7 +306,7 @@ always_ff @(posedge clk_i, negedge rstn_i) begin
     end else if (flush_i) begin
         ex_gl_index <= 'h0;
         ex_reg <= 1'b0;
-    end else begin
+    end else if (translate_enable && (translate_incoming || (num_to_translate > 0))) begin
         if ((translated_instr.ex.valid == 1'b1) && (translated_instr.instr.instr_type == VLEFF) && (translated_instr.velem_id != 'h0)) begin
             ex_gl_index <= translated_instr.gl_index;
             ex_reg <= 1'b1;
