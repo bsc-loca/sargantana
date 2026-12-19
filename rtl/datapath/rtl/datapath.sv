@@ -1685,7 +1685,9 @@ assign debug_reg_o.rnm_read_resp = stage_no_stall_rr_q.prs1;
                                          (instruction_to_commit[0].instr_type == CSRRCI));
 
     // tell cu that commit needs to write there is a fence
-    assign is_vleff_trimmed_to_commit = retire_inst_gl[0] & (instruction_to_commit[0].instr_type == VLEFF) & (vleff_vl_int != 'h0);
+    assign is_vleff_trimmed_to_commit = retire_inst_gl[0] & (instruction_to_commit[0].instr_type == VLEFF) &
+                                        instruction_to_commit[0].vregfile_we & (vleff_vl_int != 'h0) &
+                                        !instruction_to_commit[0].ex_valid;
 
     assign is_vsetvl_to_commit = retire_inst_gl[0] & ((instruction_to_commit[0].instr_type == VSETVL)  ||
                                          (instruction_to_commit[0].instr_type == VSETVLI) ||

@@ -134,7 +134,7 @@ always_comb begin
             VLEFF: begin
                 csr_cmd_int = CSR_CMD_VLEFF;
                 csr_rw_data_int = {{(64-VMAXELEM_LOG-1){1'b0}}, vleff_vl_i};
-                csr_ena_int = (vleff_vl_i == 'h0) ? 1'b0 : 1'b1;
+                csr_ena_int = (instruction_to_commit_i[0].vregfile_we && (vleff_vl_i != 'h0)) ? 1'b1 : 1'b0;
             end
             default: begin
                 csr_ena_int = 1'b0;
