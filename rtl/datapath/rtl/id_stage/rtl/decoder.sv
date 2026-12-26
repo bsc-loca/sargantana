@@ -88,6 +88,7 @@ module decoder
     logic [VMAXELEM_LOG:0] vlmax_int;
     logic v_2sew_en_int;
     logic wide_overlap_1_2;
+    logic wide_overlap_1;
     logic wide_overlap_2;
     logic perm_overlap_2;
     logic perm_overlap_1_2;
@@ -1749,7 +1750,7 @@ module decoder
                                         end
                                     end
                                     F6_VWADDUW: begin
-                                        if ((!v_2sew_en_int) || wide_overlap_1_2 || 
+                                        if ((!v_2sew_en_int) || wide_overlap_1 ||
                                             ((decode_instr_int.vd[0] | decode_instr_int.vs2[0]) && (~vlmul_int[2]))) begin
                                             xcpt_illegal_instruction_int = 1'b1;
                                         end else begin
@@ -1760,7 +1761,7 @@ module decoder
                                         end
                                     end
                                     F6_VWADDW: begin
-                                        if ((!v_2sew_en_int) || wide_overlap_1_2 ||
+                                        if ((!v_2sew_en_int) || wide_overlap_1 ||
                                             ((decode_instr_int.vd[0] | decode_instr_int.vs2[0]) && (~vlmul_int[2]))) begin
                                             xcpt_illegal_instruction_int = 1'b1;
                                         end else begin
@@ -1771,7 +1772,7 @@ module decoder
                                         end
                                     end
                                     F6_VWSUBUW: begin
-                                        if ((!v_2sew_en_int) || wide_overlap_1_2 ||
+                                        if ((!v_2sew_en_int) || wide_overlap_1 ||
                                             ((decode_instr_int.vd[0] | decode_instr_int.vs2[0]) && (~vlmul_int[2]))) begin
                                             xcpt_illegal_instruction_int = 1'b1;
                                         end else begin
@@ -1782,7 +1783,7 @@ module decoder
                                         end
                                     end
                                     F6_VWSUBW: begin
-                                        if ((!v_2sew_en_int) || wide_overlap_1_2 ||
+                                        if ((!v_2sew_en_int) || wide_overlap_1 ||
                                             ((decode_instr_int.vd[0] | decode_instr_int.vs2[0]) && (~vlmul_int[2]))) begin
                                             xcpt_illegal_instruction_int = 1'b1;
                                         end else begin
@@ -2264,7 +2265,7 @@ module decoder
                                         end
                                     end
                                     F6_VWADDUW: begin
-                                        if ((!v_2sew_en_int) || wide_overlap_2 ||
+                                        if ((!v_2sew_en_int) ||
                                             ((decode_instr_int.vd[0] | decode_instr_int.vs2[0]) && (~vlmul_int[2]))) begin
                                             xcpt_illegal_instruction_int = 1'b1;
                                         end else begin
@@ -2273,7 +2274,7 @@ module decoder
                                         end
                                     end
                                     F6_VWADDW: begin
-                                        if ((!v_2sew_en_int) || wide_overlap_2 ||
+                                        if ((!v_2sew_en_int) ||
                                             ((decode_instr_int.vd[0] | decode_instr_int.vs2[0]) && (~vlmul_int[2]))) begin
                                             xcpt_illegal_instruction_int = 1'b1;
                                         end else begin
@@ -2282,7 +2283,7 @@ module decoder
                                         end
                                     end
                                     F6_VWSUBUW: begin
-                                        if ((!v_2sew_en_int) || wide_overlap_2 || 
+                                        if ((!v_2sew_en_int) ||
                                             ((decode_instr_int.vd[0] | decode_instr_int.vs2[0]) && (~vlmul_int[2]))) begin
                                             xcpt_illegal_instruction_int = 1'b1;
                                         end else begin
@@ -2291,7 +2292,7 @@ module decoder
                                         end
                                     end
                                     F6_VWSUBW: begin
-                                        if ((!v_2sew_en_int) || wide_overlap_2 || 
+                                        if ((!v_2sew_en_int) ||
                                             ((decode_instr_int.vd[0] | decode_instr_int.vs2[0]) && (~vlmul_int[2]))) begin
                                             xcpt_illegal_instruction_int = 1'b1;
                                         end else begin
@@ -2516,7 +2517,7 @@ module decoder
                                         end
                                     end
                                     F6_VFWADDW: begin
-                                        if ((!v_2sew_en_int) || wide_overlap_2 ||
+                                        if ((!v_2sew_en_int) || wide_overlap_1 ||
                                             ((decode_instr_int.vd[0] | decode_instr_int.vs2[0]) && (~vlmul_int[2]))) begin
                                             xcpt_illegal_instruction_int = 1'b1;
                                         end else begin
@@ -2524,7 +2525,7 @@ module decoder
                                         end
                                     end
                                     F6_VFWSUBW: begin
-                                        if ((!v_2sew_en_int) || wide_overlap_2 ||
+                                        if ((!v_2sew_en_int) || wide_overlap_1 ||
                                             ((decode_instr_int.vd[0] | decode_instr_int.vs2[0]) && (~vlmul_int[2]))) begin
                                             xcpt_illegal_instruction_int = 1'b1;
                                         end else begin
@@ -2946,7 +2947,7 @@ module decoder
                                         end
                                     end
                                     F6_VFWADDW: begin
-                                        if ((!v_2sew_en_int) || wide_overlap_2 ||
+                                        if ((!v_2sew_en_int) ||
                                             ((decode_instr_int.vd[0] | decode_instr_int.vs2[0]) && (~vlmul_int[2]))) begin
                                             xcpt_illegal_instruction_int = 1'b1;
                                         end else begin
@@ -2954,7 +2955,7 @@ module decoder
                                         end
                                     end
                                     F6_VFWSUBW: begin
-                                        if ((!v_2sew_en_int) || wide_overlap_2 ||
+                                        if ((!v_2sew_en_int) ||
                                             ((decode_instr_int.vd[0] | decode_instr_int.vs2[0]) && (~vlmul_int[2]))) begin
                                             xcpt_illegal_instruction_int = 1'b1;
                                         end else begin
@@ -3865,6 +3866,7 @@ module decoder
     assign vl_0 = (vl == 'h0) ? 1'b1 : 1'b0;
     assign wide_overlap_1_2 = (vlmul_int[2] && ((decode_instr_int.vd == decode_instr_int.vs1) || 
                                                 (decode_instr_int.vd == decode_instr_int.vs2))) ? 1'b1 : 1'b0;
+    assign wide_overlap_1   = (vlmul_int[2] &&  (decode_instr_int.vd == decode_instr_int.vs1))  ? 1'b1 : 1'b0;
     assign wide_overlap_2   = (vlmul_int[2] &&  (decode_instr_int.vd == decode_instr_int.vs2))  ? 1'b1 : 1'b0;
     // RVV permute ops: vd may not overlap a vector source, at any LMUL.
     assign perm_overlap_2   = (decode_instr_int.vd == decode_instr_int.vs2) ? 1'b1 : 1'b0;
