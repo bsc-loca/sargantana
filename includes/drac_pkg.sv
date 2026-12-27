@@ -1325,12 +1325,12 @@ localparam drac_cfg_t DracDefaultConfig = '{
     InitMappedBase: {PHY_ADDR_SIZE'(40'h0040000000),   // [2] IO + DRAM
                      PHY_ADDR_SIZE'(40'h0000000100),   // [1] BROM
                      PHY_ADDR_SIZE'(40'h0000010000)},  // [0] Debug program buffer
-    InitMappedEnd:  {PHY_ADDR_SIZE'(40'h3fffffffff),
-                     PHY_ADDR_SIZE'(40'h000000ffff),
+    InitMappedEnd:  {PHY_ADDR_SIZE'(40'h4000000000),
+                     PHY_ADDR_SIZE'(40'h0000010000),
                      PHY_ADDR_SIZE'(40'h0000010020)},
 
     InitBROMBase: PHY_ADDR_SIZE'(64'h0000000100),
-    InitBROMEnd: PHY_ADDR_SIZE'(64'h000000ffff),
+    InitBROMEnd: PHY_ADDR_SIZE'(64'h0000010000),
 
     DebugProgramBufferBase: PHY_ADDR_SIZE'(64'h0000010000),
     DebugProgramBufferEnd:  PHY_ADDR_SIZE'(64'h0000010020),
