@@ -109,6 +109,8 @@ gl_index_t ex_gl_index;
 logic ex_reg;
 logic ex_same_vleff;
 logic [63:0] masked_addr;
+logic [63:0] last_byte_offset;
+logic [63:0] pma_last_addr;
 
 logic io_address_space;
 
@@ -209,6 +211,15 @@ always_comb begin
     // Translation from TLB
     translated_instr.translated = translate_enable;
     translated_instr.data_rs1 = {dtlb_comm_i.resp.ppn, masked_addr[11:0]};
+    case (instr_to_translate.instr.mem_size)
+        4'b0001, 4'b0101: last_byte_offset = 64'd1;
+        4'b0010, 4'b0110: last_byte_offset = 64'd3;
+        4'b0011, 4'b0111: last_byte_offset = 64'd7;
+        default:          last_byte_offset = 64'd0;
+    endcase
+    pma_last_addr = ((en_ld_st_translation_i | en_ld_st_g_translation_i) && translate_enable) ?
+                    (translated_instr.data_rs1 + last_byte_offset) :
+                    (masked_addr + last_byte_offset);
     translated_instr.pbmt = dtlb_comm_i.resp.pbmt;
     
     // Exception treatment
@@ -286,8 +297,8 @@ always_comb begin
     // the untranslated address in Bare mode, or the translated one (the TLB
     // returns the full PPN) when any translation stage is on, including
     // G-stage-only translation (vsatp Bare, hgatp on).
-    end else if ((~(en_ld_st_translation_i|en_ld_st_g_translation_i) && (~is_inside_mapped_sections(DracCfg, masked_addr) || (masked_addr >= PHISIC_MEM_LIMIT))) ||
-                  ((en_ld_st_translation_i|en_ld_st_g_translation_i) && translate_enable && (~is_inside_mapped_sections(DracCfg, translated_instr.data_rs1) || (translated_instr.data_rs1 >= PHISIC_MEM_LIMIT)))) begin // invalid address
+    end else if ((~(en_ld_st_translation_i|en_ld_st_g_translation_i) && (~is_inside_mapped_sections(DracCfg, masked_addr) || (masked_addr >= PHISIC_MEM_LIMIT) || ~is_inside_mapped_sections(DracCfg, pma_last_addr) || (pma_last_addr >= PHISIC_MEM_LIMIT))) ||
+                  ((en_ld_st_translation_i|en_ld_st_g_translation_i) && translate_enable && (~is_inside_mapped_sections(DracCfg, translated_instr.data_rs1) || (translated_instr.data_rs1 >= PHISIC_MEM_LIMIT) || ~is_inside_mapped_sections(DracCfg, pma_last_addr) || (pma_last_addr >= PHISIC_MEM_LIMIT)))) begin // invalid address
         translated_instr.ex.cause  = (instr_to_translate.is_amo_store_or_cmo && ~is_load_reserved) ? ST_AMO_ACCESS_FAULT : LD_ACCESS_FAULT;
         translated_instr.ex.origin = masked_addr;
         translated_instr.ex.origin2 = '0;
