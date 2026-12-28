@@ -244,8 +244,8 @@ always_comb begin
                 end
                 RNE_V: begin
                     if ((data_b[5:0]) > 'h1) begin
-                        for (int j = 0; j < 62; ++j) begin // max shift 7, d-2 = 5
-                            if (j < (data_b[5:0])) begin
+                        for (int j = 0; j < 62; ++j) begin // max shift 63, d-2 = 61
+                            if (j < (data_b[5:0]-1)) begin
                                 rounding_increment[0] = rounding_increment[0] | data_a[j];
                             end
                         end
