@@ -922,7 +922,6 @@ module decoder
                                                     decode_instr_int.vregfile_we = ~vl_0;
                                                     decode_instr_int.instr_type = VLM;
                                                     xcpt_illegal_instruction_int = vill;
-                                                    decode_instr_int.use_old_vd = 1'b0;
                                                 end
                                                 LUMOP_FAULT_ONLY_FIRST: begin
                                                     decode_instr_int.vregfile_we = ~vl_0;
