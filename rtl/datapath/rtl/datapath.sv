@@ -27,6 +27,7 @@ module datapath
 )(
     input logic             clk_i,
     input logic             rstn_i,
+    input logic             hard_rstn_i,
     input phy_addr_t        reset_addr_i,
     `ifdef SIM_COMMIT_LOG
     input logic [63:0]          core_id_i,
@@ -1317,6 +1318,7 @@ assign debug_reg_o.rnm_read_resp = stage_no_stall_rr_q.prs1;
     ) exe_stage_inst(
         .clk_i(clk_i),
         .rstn_i(rstn_i),
+        .hard_rstn_i(hard_rstn_i),
 
         .kill_i(flush_int.kill_exe),
 

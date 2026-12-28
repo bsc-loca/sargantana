@@ -27,6 +27,7 @@
 )(
     input logic                         clk_i,
     input logic                         rstn_i,
+    input logic                         hard_rstn_i,
     input logic                         kill_i,
     input logic                         flush_i,
     input logic                         en_translation_i, // virtualization mechanism enabled
@@ -484,6 +485,7 @@ mem_unit #(
 ) mem_unit_inst (
     .clk_i                  (clk_i),
     .rstn_i                 (rstn_i),
+    .hard_rstn_i            (hard_rstn_i),
     .en_ld_st_translation_i (en_ld_st_translation_i),
     .en_ld_st_g_translation_i (en_ld_st_g_translation_i),
     .csr_hs_ld_st_inst_o    (csr_hs_ld_st_inst_o),
