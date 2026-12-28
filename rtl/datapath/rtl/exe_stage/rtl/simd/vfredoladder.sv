@@ -67,6 +67,16 @@ metadata_t  fp64_metadata         [(VLEN/64)-1:0][DELAY_SUM_FP64 -1:0];
 fpnew_pkg::status_t fp64statusvec [(VLEN/64)-1:0];
 
 
+// Additive identity that replaces the inactive elements: +0.0 when rounding down
+// and -0.0 in the other modes. Otherwise the add could change the sign of a zero
+function automatic bus32_t fp32_identity(input riscv_pkg::op_frm_fp_t frm);
+    return (frm == FRM_RDN) ? 32'h0000_0000 : 32'h8000_0000;
+endfunction
+
+function automatic bus64_t fp64_identity(input riscv_pkg::op_frm_fp_t frm);
+    return (frm == FRM_RDN) ? 64'h0000_0000_0000_0000 : 64'h8000_0000_0000_0000;
+endfunction
+
 // Vector Mask Managment for LMUL<1 cases
 bus_mask_t data_vm;
 always_comb begin
@@ -81,10 +91,10 @@ end
 
 generate
     for (genvar j = 0; j < (VLEN/32); j++) begin : FP32_GEN_SIGNALS
-        assign fp32signals[j] = data_vm[j] ? data_vs2_i[(32*j) +: 32] : 32'h0000_0000;
+        assign fp32signals[j] = data_vm[j] ? data_vs2_i[(32*j) +: 32] : fp32_identity(frm_i);
     end
     for (genvar j = 0; j < (VLEN/64); j++) begin : FP64_GEN_SIGNALS
-        assign fp64signals[j] = data_vm[j] ? data_vs2_i[(64*j) +: 64] : 64'h0000_0000_0000_0000;
+        assign fp64signals[j] = data_vm[j] ? data_vs2_i[(64*j) +: 64] : fp64_identity(frm_i);
     end
 endgenerate
 
@@ -97,7 +107,7 @@ typedef logic [1:0]W2_logic;
 bus32_t fp32_srca_first;
 bus32_t fp32_srcb_first;
 
-assign fp32_srcb_first = data_vm[0] ? data_vs2_i[31:0] : 32'h0000_0000;
+assign fp32_srcb_first = data_vm[0] ? data_vs2_i[31:0] : fp32_identity(frm_i);
 assign fp32_srca_first = data_vs1_i[31:0];
 
 assign fp32_res = ((|(fp32_metadata[(VLEN/32)-1][DELAY_SUM_FP32-1].data_vm)) == 1'b0) ? fp32_metadata[(VLEN/32)-1][DELAY_SUM_FP32-1].data_vs1[31:0] :
@@ -162,7 +172,7 @@ for (genvar i = 1; i < (VLEN/32); i++) begin : FP32_GEN_FPNEW
     bus32_t fp32_srcb;
     assign fp32_srca = fp32_metadata[i-1][DELAY_SUM_FP32-1].data_vm[i] ?
                        fp32_metadata[i-1][DELAY_SUM_FP32-1].data_vs2[(32*i) +: 32] :
-                       32'h0000_0000;
+                       fp32_identity(fp32_metadata[i-1][DELAY_SUM_FP32-1].frm);
     assign fp32_srcb = fp32signals[(VLEN/32)-1+i];
 
     bus64_t fpnew_result;
@@ -296,7 +306,7 @@ fp32_to_fp64 fp32_to_fp64_inst_srcb_unmasked (
 
 always_comb begin
 fp64wide_srca_first = data_vs1_i[63:0];
-fp64wide_srcb_first = data_vm[0] ? fp64wide_srcb_unmasked : 64'h0000_0000_0000_0000;
+fp64wide_srcb_first = data_vm[0] ? fp64wide_srcb_unmasked : fp64_identity(frm_i);
 end
 
 bus64_t fp64wide_fpnew_result_first;
@@ -366,7 +376,7 @@ for (genvar i = 1; i < ADDS_WIDENING; i++) begin : FP64WIDE_GEN_FPNEW
 
     assign fp64wide_srca = fp64wide_metadata[i-1][DELAY_SUM_FP64-1].data_vm[i] ?
                            fp64_wide_srca_unmasked :
-                           64'h0000_0000_0000_0000;
+                           fp64_identity(fp64wide_metadata[i-1][DELAY_SUM_FP64-1].frm);
     assign fp64wide_srcb = fp64widesignals[i-1];
 
     bus64_t fp64wide_fpnew_result;
@@ -479,7 +489,7 @@ assign vs2_debug = fp64wide_metadata[ADDS_WIDENING-1][DELAY_SUM_FP64-1].data_vs2
 fp32_to_fp64 fp32_to_fp64_inst (
     .fp32_i((fp64wide_metadata[ADDS_WIDENING-1][DELAY_SUM_FP64-1].data_vm[(ADDS_WIDENING)] == 1'b1) ?
             fp64wide_metadata[ADDS_WIDENING-1][DELAY_SUM_FP64-1].data_vs2[(32*(ADDS_WIDENING)) +: 32] :
-            32'h00000000),
+            fp32_identity(fp64wide_metadata[ADDS_WIDENING-1][DELAY_SUM_FP64-1].frm)),
     .fp64_o(fp64_srcb_vfwredosum)
 );
 
@@ -489,7 +499,7 @@ fp64_srca_first = (fp64wide_metadata[ADDS_WIDENING-1][DELAY_SUM_FP64-1].instr_ty
                   (data_vs1_i[63:0]);
 fp64_srcb_first = (fp64wide_metadata[ADDS_WIDENING-1][DELAY_SUM_FP64-1].instr_type == VFWREDOSUM) ?
                   fp64_srcb_vfwredosum :
-                  (data_vm[0] ? fp64signals[0] : 64'h0000_0000_0000_0000);
+                  (data_vm[0] ? fp64signals[0] : fp64_identity(frm_i));
 
 fp64_res        = ((|fp64_metadata[(VLEN/64)-1][DELAY_SUM_FP64-1].data_vm) == 1'b0) ? fp64_metadata[(VLEN/64)-1][DELAY_SUM_FP64-1].data_vs1[63:0] :
                   fp64signals[2*(VLEN/64) -1];
@@ -564,9 +574,9 @@ for (genvar i = 1; i < (VLEN/64); i++) begin : FP64_GEN_FPNEW
     );
 
     assign fp64_srca = (fp64_metadata[i-1][DELAY_SUM_FP64-1].instr_type == VFWREDOSUM) ? fp64_metadata[i-1][DELAY_SUM_FP64-1].data_vm[ADDS_WIDENING+i] ?
-                       fp64_srca_unmasked : 64'h0000_0000_0000_0000 :
+                       fp64_srca_unmasked : fp64_identity(fp64_metadata[i-1][DELAY_SUM_FP64-1].frm) :
                        fp64_metadata[i-1][DELAY_SUM_FP64-1].data_vm[i] ?
-                       fp64_metadata[i-1][DELAY_SUM_FP64-1].data_vs2[(64*i) +: 64] : 64'h0000_0000_0000_0000;
+                       fp64_metadata[i-1][DELAY_SUM_FP64-1].data_vs2[(64*i) +: 64] : fp64_identity(fp64_metadata[i-1][DELAY_SUM_FP64-1].frm);
     assign fp64_srcb = fp64signals[(VLEN/64)-1+i];
 
     bus64_t fp64_fpnew_result;
