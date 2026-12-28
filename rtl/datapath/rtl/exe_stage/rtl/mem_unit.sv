@@ -29,6 +29,7 @@ module mem_unit
 )(
     input  wire                  clk_i,                  // Clock signal
     input  wire                  rstn_i,                 // Reset signal
+    input  wire                  hard_rstn_i,            // Reset signal without the soft reset, which does not reset the D$
     input logic                  kill_i,                 // Exception detected at Commit
     input logic                  flush_i,                // Delete all load_store_queue entries
     input logic                  en_ld_st_translation_i,
@@ -463,8 +464,9 @@ assign req_cpu_dcache_o.valid = req_cpu_dcache_valid_int | killed_dcache_req_d |
 
  assign killed_dcache_req = (killed_dcache_req_d | killed_dcache_req_q) & ~req_cpu_dcache_valid_int;
 
-always_ff @(posedge clk_i, negedge rstn_i) begin
-    if(~rstn_i) begin
+// A soft reset kills a request that waits at the D$ like a flush. The registers of killed requests survive it because the D$ does not allow withdrawing requests.
+always_ff @(posedge clk_i, negedge hard_rstn_i) begin
+    if(~hard_rstn_i) begin
         pend_data_rs1_q <= '0;
         pend_mem_size_q <= '0;
         pend_pbmt_q     <= '0;
@@ -476,8 +478,8 @@ always_ff @(posedge clk_i, negedge rstn_i) begin
 end
 
 // Update State Machine and Stored Instruction
-always_ff @(posedge clk_i, negedge rstn_i) begin
-    if(~rstn_i) begin
+always_ff @(posedge clk_i, negedge hard_rstn_i) begin
+    if(~hard_rstn_i) begin
         tag_id <= 'h0;
         reg_ready_resp <= 1'b0;
         reg_valid_req <= 1'b0;

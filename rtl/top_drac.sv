@@ -325,6 +325,7 @@ datapath #(
 ) datapath_inst (
     .clk_i(clk_i),
     .rstn_i(tile_rstn),
+    .hard_rstn_i(rstn_i),
     .reset_addr_i(reset_addr_i),
     `ifdef SIM_COMMIT_LOG
     .core_id_i(core_id_i),
