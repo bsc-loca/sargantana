@@ -208,7 +208,8 @@ module if_stage_1
     assign req_cpu_icache_o.vaddr = {pc[PHY_VIRT_MAX_ADDR_SIZE-1:2], {2'b00}};
     assign req_cpu_icache_o.invalidate_icache = invalidate_icache_i;
     assign req_cpu_icache_o.invalidate_buffer = invalidate_buffer_i | retry_fetch_i;
-    assign req_cpu_icache_o.inval_fetch = /*inval_fetch_i |*/ retry_fetch_i;
+    // A soft reset also kills the request that the I$ still serves. Otherwise, the I$ replays it after the reset without translation.
+    assign req_cpu_icache_o.inval_fetch = /*inval_fetch_i |*/ retry_fetch_i | ~rstn_i;
     
     // Output fetch
     assign fetch_o.pc_inst = pc;
