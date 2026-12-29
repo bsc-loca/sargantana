@@ -3896,7 +3896,7 @@ module decoder
             end else if (xcpt_illegal_instruction_int) begin
                 decode_instr_o.ex.valid  = 1'b1;
                 decode_instr_o.ex.cause  = ILLEGAL_INSTR;
-                decode_instr_o.ex.origin = {32'd0, decode_i.inst};
+                decode_instr_o.ex.origin = is_compressed_i ? {48'd0, from_f2_i.inst.bits[15:0]} : {32'd0, decode_i.inst};
                 decode_instr_o.ex.origin2 = 'h0;
                 decode_instr_o.ex.tinst  = 'h0;
                 decode_instr_o.ex.gva    = 'h0;
@@ -3904,7 +3904,7 @@ module decoder
             end else if (xcpt_virtual_instruction_int) begin
                 decode_instr_o.ex.valid  = 1'b1;
                 decode_instr_o.ex.cause  = VIRTUAL_INSTRUCTION;
-                decode_instr_o.ex.origin = {32'd0, decode_i.inst};
+                decode_instr_o.ex.origin = is_compressed_i ? {48'd0, from_f2_i.inst.bits[15:0]} : {32'd0, decode_i.inst};
                 decode_instr_o.ex.origin2 = 'h0;
                 decode_instr_o.ex.tinst  = 'h0;
                 decode_instr_o.ex.gva    = 'h0;
@@ -3912,7 +3912,7 @@ module decoder
             end else begin
                 decode_instr_o.ex.valid  = 'h0;
                 decode_instr_o.ex.cause  = NONE;
-                decode_instr_o.ex.origin = {32'd0, decode_i.inst};
+                decode_instr_o.ex.origin = is_compressed_i ? {48'd0, from_f2_i.inst.bits[15:0]} : {32'd0, decode_i.inst};
                 decode_instr_o.ex.origin2 = 'h0;
                 decode_instr_o.ex.tinst  = 'h0;
                 decode_instr_o.ex.gva    = 'h0;
