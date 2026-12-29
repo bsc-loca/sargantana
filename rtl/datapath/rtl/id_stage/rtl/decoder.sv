@@ -900,7 +900,10 @@ module decoder
                             decode_instr_int.use_mask = ~decode_i.inst.vltype.vm;
                             decode_instr_int.mem_size = {1'b0, decode_i.inst.vltype.width};
                             decode_instr_int.use_old_vd = (vta_int & vma_int) ? 1'b0 : 1'b1;
-                            if ((csr_vs_i == 2'b00) || (decode_i.inst.vltype.mew != 1'b0)) begin
+                            // Whole-register and mask loads only exist with vm = 1
+                            if ((csr_vs_i == 2'b00) || (decode_i.inst.vltype.mew != 1'b0) ||
+                                (~decode_i.inst.vltype.vm && (decode_i.inst.vltype.mop == MOP_UNIT_STRIDE) &&
+                                 ((decode_i.inst.vltype.lumop == LUMOP_UNIT_STRIDE_WREG) || (decode_i.inst.vltype.lumop == LUMOP_MASK)))) begin
                                 xcpt_illegal_instruction_int = 1'b1;
                             end else begin
                                 if (decode_i.inst.vltype.nf == 0) begin
@@ -1002,7 +1005,10 @@ module decoder
                             decode_instr_int.use_mask = ~decode_i.inst.vstype.vm;
                             decode_instr_int.mem_size = {1'b0, decode_i.inst.vstype.width};
                             decode_instr_int.use_old_vd = (vta_int & vma_int) ? 1'b0 : 1'b1;
-                            if ((csr_vs_i == 2'b00) || (decode_i.inst.vstype.mew != 1'b0)) begin
+                            // Whole-register and mask stores only exist with vm = 1
+                            if ((csr_vs_i == 2'b00) || (decode_i.inst.vstype.mew != 1'b0) ||
+                                (~decode_i.inst.vstype.vm && (decode_i.inst.vstype.mop == MOP_UNIT_STRIDE) &&
+                                 ((decode_i.inst.vstype.sumop == SUMOP_UNIT_STRIDE_WREG) || (decode_i.inst.vstype.sumop == SUMOP_MASK)))) begin
                                 xcpt_illegal_instruction_int = 1'b1;
                             end else begin
                                 if (decode_i.inst.vstype.nf == 0) begin
