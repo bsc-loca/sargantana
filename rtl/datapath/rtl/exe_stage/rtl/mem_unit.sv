@@ -633,7 +633,7 @@ always_comb begin
     end else if (instruction_s2_q.instr.valid & io_s2_q & is_STORE_AMO_or_CMO_s2_q) begin
         instruction_to_pmrq =  'h0;
         flush_store         = 1'b1;
-        flush_amo           = 1'b1;
+        flush_amo           = !is_STORE_s2_q; // A store may still have parts to send, it keeps mem_gl_index_o
     end else if (instruction_s2_q.instr.valid & !is_STORE_s2_q & !is_CMO_s2_q) begin
         instruction_to_pmrq = instruction_s2_q; // TODO: Parlar amb en NArcis a veure si podem tenir més d'un store en vol
     end else if (instruction_s2_q.instr.valid & is_STORE_s2_q) begin
@@ -655,7 +655,7 @@ always_comb begin
     end else if (instruction_s1_q.instr.valid & io_s1_q & is_STORE_AMO_or_CMO_s1_q) begin
         instruction_to_pmrq =  'h0;
         flush_store         = 1'b1;
-        flush_amo           = 1'b1;
+        flush_amo           = !is_STORE_s1_q; // A store may still have parts to send, it keeps mem_gl_index_o
     end else if (instruction_s1_q.instr.valid & !is_STORE_s1_q) begin
         instruction_to_pmrq = instruction_s1_q; // TODO: Parlar amb en NArcis a veure si podem tenir més d'un store en vol
     end else if (instruction_s1_q.instr.valid & is_STORE_s1_q) begin
