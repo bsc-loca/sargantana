@@ -543,7 +543,7 @@ endfunction
         .write_vset_i   (exe_cu_int.clear_vset_fence),
         .commit_vset_i  (is_vsetvl_to_commit),
         .recover_commit_exception_i (exception_enable),
-        .recover_last_misspredict_i(~correct_branch_pred_wb),
+        .recover_last_misspredict_i(~correct_branch_pred_wb && wb_cu_int.valid[0]),
         .vset_index_misspredict_i(vset_index_int_wb),
         .vleff_update_i (is_vleff_trimmed_to_commit),
         .vleff_vl_i     (vleff_vl_int),

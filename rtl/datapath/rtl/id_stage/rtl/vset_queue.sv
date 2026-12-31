@@ -129,6 +129,10 @@ begin
         index_last_vset <= 3'h0;
         tail <= 3'b001;
         num  <= 4'b0001;
+    end else if(recover_last_committed_i) begin
+        index_last_vset <= last_committed_vset_index;
+        tail <= trunc_iq_ptr_sum(last_committed_vset_index + 1'b1);
+        num  <= 4'b0001;                  
     end else if(recover_last_misspredict_i && next_committed_enable) begin
         last_committed_vset_index <= trunc_iq_ptr_sum(last_committed_vset_index + {2'b0, next_committed_enable});
         index_last_vset <= vset_index_misspredict_i;
@@ -138,10 +142,6 @@ begin
         index_last_vset <= vset_index_misspredict_i;
         tail <= trunc_iq_ptr_sum(vset_index_misspredict_i + 1'b1);
         num  <= num_in_misspred;        
-    end else if(recover_last_committed_i) begin
-        index_last_vset <= last_committed_vset_index;
-        tail <= trunc_iq_ptr_sum(last_committed_vset_index + 1'b1);
-        num  <= 4'b0001;                  
     end else begin
         last_committed_vset_index <= trunc_iq_ptr_sum(last_committed_vset_index + {2'b0, next_committed_enable});
         index_last_vset <= trunc_iq_ptr_sum(index_last_vset + {2'b0, write_new_vset_enable});
