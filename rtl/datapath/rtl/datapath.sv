@@ -1331,6 +1331,7 @@ assign debug_reg_o.rnm_read_resp = stage_no_stall_rr_q.prs1;
         .vxrm_i(vxrm_i),
         .vleff_vl_o(vleff_vl_int),
         .vl_id_exe_i(vl_id_exe),
+        .full_vset_queue_i(full_vset_queue_int),
 
         .resp_dcache_cpu_i(resp_dcache_cpu_i),
         .flush_i(flush_int.flush_exe),
