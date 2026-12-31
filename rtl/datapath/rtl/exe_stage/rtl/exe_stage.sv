@@ -45,6 +45,7 @@
     input gl_index_t                    commit_store_or_amo_gl_idx_i,  // Signal from commit enables writes.
     input tlb_cache_comm_t              dtlb_comm_i,
     input logic [VMAXELEM_LOG:0]        vl_id_exe_i,
+    input logic                         full_vset_queue_i,      // The vset queue cannot take a new entry
     
     // OUTPUTS
     output exe_wb_scalar_instr_t        arith_to_scalar_wb_o,
@@ -612,7 +613,8 @@ always_comb begin
             set_mul_64_inst = ready & ready_mul_64_inst;
         end
         else if ((from_rr_i.instr.unit == UNIT_ALU) | (from_rr_i.instr.unit == UNIT_BRANCH) | (from_rr_i.instr.unit == UNIT_SYSTEM)) begin
-            stall_int = ~ready;
+            // Decode waits for vset instructions that write the vset queue from here, so they need a free entry
+            stall_int = ~ready | (from_rr_i.instr.stall_vset_fence & full_vset_queue_i);
         end
         else if (from_rr_i.instr.unit == UNIT_MEM) begin
             stall_int = stall_mem | stall_vagu | (~ready);
