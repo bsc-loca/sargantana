@@ -339,6 +339,10 @@ load_store_queue  #(
     .pmu_load_after_store_o (pmu_load_after_store_o)
 );
 
+// A load request without an active element is not sent to the cache. It only needs space in the PMRQ.
+logic masked_load;
+assign masked_load = instruction_to_dcache.instr.valid & ~instruction_to_dcache.ex.valid & ~instruction_to_dcache.is_amo_store_or_cmo & (instruction_to_dcache.load_mask == '0);
+
 ///////////////////////////////////////////////////////////////////////////////
 ///// State machine Stage 0
 ///////////////////////////////////////////////////////////////////////////////
@@ -417,9 +421,9 @@ always_comb begin
                         instruction_s1_d = 'h0;
                     end else if (!req_cpu_dcache_o.is_amo_store_or_cmo | req_cpu_dcache_o.is_cmo_prefetch) begin
                         // If the instruction is not a Store or AMO
-                        req_cpu_dcache_valid_int = ~instruction_to_dcache.ex.valid & ~stall_after_flush_lsq; // Don't send new request before sending the killed one
+                        req_cpu_dcache_valid_int = ~instruction_to_dcache.ex.valid & ~stall_after_flush_lsq & ~masked_load; // Don't send new request before sending the killed one
                         mem_commit_stall_s0    = 1'b0;
-                        instruction_s1_d = (resp_dcache_cpu_i.ready & ~stall_after_flush_lsq) ? instruction_to_dcache : 'h0;
+                        instruction_s1_d = ((masked_load ? ~full_pmrq_d : resp_dcache_cpu_i.ready) & ~stall_after_flush_lsq) ? instruction_to_dcache : 'h0;
                     end else if (!((store_on_fly & req_cpu_dcache_o.is_amo) | amo_on_fly | cmo_on_fly) |
                                  (mem_gl_index_o == instruction_to_dcache.gl_index)) begin // TODO: PReguntar al NArcis a veure si es pot treure
                         // If there is not a Store or AMO on fly or the current instruction
@@ -449,6 +453,7 @@ always_comb begin
                     // Advance LSQ when a transaction is performed OR if the instruction has an exception
                     // Keep a fault queued while an older CMO prevents forwarding it to s1.
                     read_next_lsq = (req_cpu_dcache_valid_int & resp_dcache_cpu_i.ready & ~stall_after_flush_lsq)
+                                  | (masked_load & instruction_s1_d.instr.valid)
                                   | (instruction_to_dcache.ex.valid & (((~store_on_fly) & (~amo_on_fly) & (~cmo_on_fly)) | (mem_gl_index_o == instruction_to_dcache.gl_index)))
                                   | ((commit_store_or_amo_i[0] | commit_store_or_amo_i[1]) & ~instruction_to_dcache.ex.valid & req_cpu_dcache_o.is_amo_store_or_cmo & ~instruction_to_dcache.load_mask[0])
                                                                                            & ~full_pmrq_q & ~vstore_packer_full;

@@ -134,6 +134,7 @@ logic [DCACHE_RESP_DATA_WIDTH-1:0] misaligned_data_d, misaligned_data_q;
 logic [9:0] misaligned_id_d, misaligned_id_q;
 
 logic make_req;
+logic request_active;
 logic misalign_xcpt_int;
 logic is_vector;
 
@@ -162,6 +163,7 @@ always_comb begin
     vaddr_d = vaddr_q;
     velem_cnt_d = velem_cnt_q;
     make_req = 1'b0;
+    request_active = 1'b0;
     misalign_xcpt_int = 1'b0;
     log_stride_d = log_stride_q;
     acum_velem_incr_d = acum_velem_incr_q;
@@ -232,7 +234,10 @@ always_comb begin
             memp_instr_o.instr.mem_size = 4'b1000 | 4'(DCACHE_RESP_DATA_WIDTH >> 8);
             memp_instr_o.data_rs1 = (misalign_xcpt_int) ? vaddr_q : trunc_68_64(vaddr_q & ({64{1'b1}} << (DCACHE_RESP_DATA_LOG - 3)));
             if (misalign_xcpt_int) begin
+                // The access goes on in bytes: vl counts bytes too, the mask stays per element
                 memp_instr_d.instr.mem_size = 4'b0000;
+                memp_instr_d.vl = vl_d[VMAXELEM_LOG:0];
+                memp_instr_d.velem_sew = memp_instr_o.sew;
             end else begin
                 vaddr_d     = trunc_64_sum(vaddr_q     + vaddr_incr);
                 velem_cnt_d = trunc_8_7(velem_cnt_q + velem_incr);
@@ -240,7 +245,14 @@ always_comb begin
             vmem_ops_state_d = ((velem_cnt_d == vl_q) || flush_i) ? SCALAR : VL_UNIT;
             end_int = (vmem_ops_state_d == SCALAR) ? 1'b1 : 1'b0;
             req_tag_d = (memp_instr_q.instr.valid & ~flush_i) ? trunc_5_4(req_tag_q + 1'b1) : req_tag_q;
-            load_mask = (((mask_buffer[MAX_VELEM-1:0] & vl_mask) != 'h0) || (~masked_op_q)) ? ({MAX_VELEM{1'b1}} >> (MAX_VELEM - velem_incr)) : 'h0;
+            // A request without an active element must not raise an exception
+            request_active = ~masked_op_q;
+            for (int i = 0; i < MAX_VELEM; ++i) begin
+                if ((i < velem_incr) && mask_buffer[(velem_cnt_q + i) >> memp_instr_q.velem_sew]) begin
+                    request_active = 1'b1;
+                end
+            end
+            load_mask = request_active ? ({MAX_VELEM{1'b1}} >> (MAX_VELEM - velem_incr)) : 'h0;
         end
         VS_UNIT: begin
             case (memp_instr_q.instr.mem_size) //vsew_q

@@ -148,7 +148,8 @@ begin
             tag_table[tail]                             <= {1'b1,tag_i};
 
             instruction_table[tail].data_rs2            <= 'h0;
-            finish_bit_table[tail]                      <= 1'b0;
+            // A load without an active element waits for older requests but not for a response
+            finish_bit_table[tail]                      <= ~instruction_i.is_amo_store_or_cmo & (instruction_i.load_mask == '0);
         end
     end
 end
