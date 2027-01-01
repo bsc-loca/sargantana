@@ -325,10 +325,13 @@ module fp_cvt
                     final_frac_dst = frac_dst;
                 end
 
-                // Tininess is detected after rounding: a tiny pre-round
-                // value that rounds up to the smallest normal is inexact
-                // (NX) but does not set underflow (UF).
-                underflow = (final_exp_dst == '0) && inexact && (operand_i != '0);
+                // Tininess is detected after rounding with an unbounded exponent:
+                // a tiny pre-round value that rounds up to the smallest normal
+                // sets underflow (UF) unless it also rounds up with one more
+                // fraction bit.
+                underflow = (exp_dst == '0) && inexact && (operand_i != '0)
+                    && ((final_exp_dst == '0) || !(guard && (round || (sticky
+                    && ((frm == riscv_pkg::FRM_RDN) || (frm == riscv_pkg::FRM_RUP))))));
 
                 result_o = {sign, final_exp_dst, final_frac_dst};
 
